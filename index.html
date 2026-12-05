@@ -10,10 +10,20 @@
     <link rel="preload" href="./mediapipe/gesture_recognizer.task" as="fetch" crossorigin="anonymous" />
     <link rel="preload" href="./mediapipe/wasm/vision_wasm_internal.js" as="script" />
     <title>🎄 粒子圣诞树 · 手势控制</title>
-    <script type="module" crossorigin src="./assets/index-B78ynxm2.js"></script>
+    <script type="module" crossorigin src="./assets/index-CGTKixQf.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-DPqUomeV.css">
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"></div>
+    <!-- 尽早请求摄像头授权：不等重型 3D 包下载/解析，权限弹窗先弹出；流/错误挂到 window，React 挂载后直接取用。 -->
+    <script>
+      (function () {
+        var md = navigator.mediaDevices;
+        if (!md || !md.getUserMedia) { window.__cameraError = new Error('CAMERA UNSUPPORTED'); return; }
+        window.__cameraReady = md.getUserMedia({ video: { width: 640, height: 480 } })
+          .then(function (s) { window.__cameraStream = s; })
+          .catch(function (e) { window.__cameraError = e; });
+      })();
+    </script>
   </body>
 </html>

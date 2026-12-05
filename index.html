@@ -6,12 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <!-- 手势模型与 wasm 运行时较大，提前预取，缩短手机端等待 -->
+    <!-- 手势模型与 wasm 运行时较大，提前预取，缩短手机端等待；nosimd 兜底按需再拉 -->
     <link rel="preload" href="./mediapipe/gesture_recognizer.task" as="fetch" crossorigin="anonymous" />
     <link rel="preload" href="./mediapipe/wasm/vision_wasm_internal.js" as="script" />
-    <link rel="preload" href="./mediapipe/wasm/vision_wasm_nosimd_internal.js" as="script" />
     <title>🎄 粒子圣诞树 · 手势控制</title>
-    <script type="module" crossorigin src="./assets/index-vlWdV52s.js"></script>
+    <script type="module" crossorigin src="./assets/index-B78ynxm2.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-DPqUomeV.css">
   </head>
   <body>

@@ -8,32 +8,47 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <link rel="preload" href="./mediapipe/wasm/vision_wasm_internal.js" as="script" />
     <title>🎄 粒子圣诞树 · 手势控制</title>
-    <script type="module" crossorigin src="./assets/index-v9.js"></script>
+    <script type="module" crossorigin src="./assets/index-v10.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-DPqUomeV.css">
     <style>
-      #camBtn{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483000;
-        padding:11px 20px;border-radius:999px;border:1px solid rgba(255,255,255,.45);
-        background:rgba(18,22,36,.82);color:#fff;font:14px/1.2 -apple-system,"Microsoft YaHei",sans-serif;
-        cursor:pointer;backdrop-filter:blur(8px);white-space:nowrap}
+      #camWrap{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483000;
+        display:flex;flex-direction:column;align-items:center;gap:8px;max-width:92vw}
+      #camBtn{padding:13px 24px;border-radius:999px;border:1px solid rgba(255,255,255,.45);
+        background:rgba(18,22,36,.82);color:#fff;font:15px/1.2 -apple-system,"Microsoft YaHei",sans-serif;
+        cursor:pointer;backdrop-filter:blur(8px);white-space:nowrap;touch-action:manipulation}
       #camBtn:active{background:rgba(40,48,72,.9)}
+      #camTip{display:none;color:#ffd9d9;background:rgba(30,10,14,.78);border:1px solid rgba(255,120,120,.35);
+        padding:7px 12px;border-radius:10px;font:12px/1.45 -apple-system,"Microsoft YaHei",sans-serif;
+        text-align:center;max-width:92vw}
     </style>
   </head>
   <body>
     <div id="root"></div>
-    <button id="camBtn" type="button">🎥 开启摄像头手势</button>
+    <div id="camWrap">
+      <button id="camBtn" type="button">🎥 开启摄像头手势</button>
+      <div id="camTip"></div>
+    </div>
     <script>
       (function(){
-        var b=document.getElementById('camBtn');
+        var b=document.getElementById('camBtn'), tip=document.getElementById('camTip'), wrap=document.getElementById('camWrap');
+        var busy=false;
         b.addEventListener('click',function(){
+          if(busy) return;
+          busy=true;
           b.textContent='正在申请摄像头…';
-          setTimeout(function(){ if(b) b.textContent='🎥 开启摄像头手势'; },4000);
+          setTimeout(function(){ busy=false; },2500);
         });
         var t=setInterval(function(){
           var txt=document.body.innerText||'';
-          if(txt.indexOf('手势已开启')>=0){
-            b.style.display='none'; clearInterval(t);
+          if(txt.indexOf('手势已开启')>=0){ wrap.style.display='none'; clearInterval(t); return; }
+          if(/拒绝|拦住|占用|读不到|没检测到|没开放|不允许|用不了|暂时/.test(txt)){
+            if(!busy && b.textContent.indexOf('再试一次')<0) b.textContent='🔁 再试一次';
+            tip.style.display='block';
+            tip.textContent=/MicroMessenger/i.test(navigator.userAgent)
+              ? '微信内置浏览器权限较严：点右上角 ··· → 在浏览器打开；不开摄像头也能拖动旋转、双指缩放'
+              : '不开摄像头也能拖动旋转、双指缩放；点「再试一次」可重新申请权限';
           }
-        },600);
+        },700);
       })();
     </script>
   </body>

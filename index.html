@@ -8,10 +8,33 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <link rel="preload" href="./mediapipe/wasm/vision_wasm_internal.js" as="script" />
     <title>🎄 粒子圣诞树 · 手势控制</title>
-    <script type="module" crossorigin src="./assets/index-v6.js"></script>
+    <script type="module" crossorigin src="./assets/index-v7.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-DPqUomeV.css">
+    <style>
+      #camBtn{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483000;
+        padding:11px 20px;border-radius:999px;border:1px solid rgba(255,255,255,.45);
+        background:rgba(18,22,36,.82);color:#fff;font:14px/1.2 -apple-system,"Microsoft YaHei",sans-serif;
+        cursor:pointer;backdrop-filter:blur(8px);white-space:nowrap}
+      #camBtn:active{background:rgba(40,48,72,.9)}
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <button id="camBtn" type="button">🎥 开启摄像头手势</button>
+    <script>
+      (function(){
+        var b=document.getElementById('camBtn');
+        b.addEventListener('click',function(){
+          b.textContent='正在申请摄像头…';
+          setTimeout(function(){ if(b) b.textContent='🎥 开启摄像头手势'; },4000);
+        });
+        var t=setInterval(function(){
+          var txt=document.body.innerText||'';
+          if(txt.indexOf('手势已开启')>=0){
+            b.style.display='none'; clearInterval(t);
+          }
+        },600);
+      })();
+    </script>
   </body>
 </html>

@@ -37,6 +37,7 @@
         background:radial-gradient(circle,rgba(255,255,252,1) 0%,rgba(255,244,214,.72) 12%,rgba(255,208,124,.2) 32%,rgba(255,190,90,0) 66%);
         transition:opacity 1.4s ease,transform 3.6s cubic-bezier(.16,.72,.18,1)}
       #intro.bloom #introBloom{opacity:1;transform:translate(-50%,-50%) scale(1)}
+      #intro.bloom.fadebloom #introBloom{opacity:0;transform:translate(-50%,-50%) scale(1.25);transition:opacity 2s ease,transform 2s ease}
       #introText{position:absolute;left:0;right:0;bottom:16vh;text-align:center;opacity:0;
         transform:translateY(12px);transition:opacity 1.8s ease,transform 1.8s ease}
       #introText.show{opacity:1;transform:none}
@@ -50,6 +51,7 @@
       #introSkip.show{opacity:1}
       #intro.mode-dolly #root canvas[data-engine]{transition:transform 8.4s linear;transform:scale(1.07)
         translateY(1.2%);transform-origin:50% 46%}
+      body.dolly-done #root canvas[data-engine]{transition:none;transform:scale(1.07);transform-origin:50% 46%}
       @media (prefers-reduced-motion: reduce){
         #introBloom,#introText,#introVeil,#introSkip{transition-duration:.4s}
         #intro.mode-dolly #root canvas[data-engine]{transition:none;transform:none}
@@ -125,6 +127,7 @@
           for(var i=0;i<timers.length;i++) clearTimeout(timers[i]);
           hideHud(false);
           document.body.classList.remove('intro');
+          document.body.classList.add('dolly-done');
           intro.classList.add('gone');
           setTimeout(function(){ if(intro.parentNode) intro.parentNode.removeChild(intro); },1000);
         }
@@ -159,6 +162,7 @@
           T(function(){ hideHud(true); },1800);
           T(function(){ intro.classList.add('mode-dolly'); },1200);
           T(function(){ text.classList.add('show'); },2600);
+          T(function(){ intro.classList.add('fadebloom'); },5600);
           T(function(){ text.classList.remove('show'); },6300);
           T(function(){ skipTip.classList.remove('show'); },7100);
           T(function(){ hideHud(false); document.body.classList.remove('intro'); },8300);

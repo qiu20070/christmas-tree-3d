@@ -32,11 +32,11 @@
       #introVeil{position:absolute;inset:0;opacity:1;transition:opacity 2.4s ease;
         background:radial-gradient(circle at 50% 32%,#0e121b 0%,#05060a 58%,#000 100%)}
       #intro.bloom #introVeil{opacity:0}
-      #introBloom{position:absolute;left:50%;top:32%;width:min(78vw,560px);aspect-ratio:1;
-        transform:translate(-50%,-50%) scale(.18);opacity:0;pointer-events:none;
-        background:radial-gradient(circle,rgba(255,250,235,.98) 0%,rgba(255,230,170,.55) 16%,rgba(255,200,110,.16) 36%,rgba(255,190,90,0) 68%);
-        transition:opacity 1.6s ease,transform 3.4s cubic-bezier(.16,.72,.18,1)}
-      #intro.bloom #introBloom{opacity:.9;transform:translate(-50%,-50%) scale(1)}
+      #introBloom{position:absolute;left:50%;top:32%;width:min(62vw,420px);aspect-ratio:1;
+        transform:translate(-50%,-50%) scale(.12);opacity:0;pointer-events:none;
+        background:radial-gradient(circle,rgba(255,255,252,1) 0%,rgba(255,244,214,.72) 12%,rgba(255,208,124,.2) 32%,rgba(255,190,90,0) 66%);
+        transition:opacity 1.4s ease,transform 3.6s cubic-bezier(.16,.72,.18,1)}
+      #intro.bloom #introBloom{opacity:1;transform:translate(-50%,-50%) scale(1)}
       #introText{position:absolute;left:0;right:0;bottom:16vh;text-align:center;opacity:0;
         transform:translateY(12px);transition:opacity 1.8s ease,transform 1.8s ease}
       #introText.show{opacity:1;transform:none}
@@ -152,8 +152,8 @@
 
           /* 自动"拆信"：让树自己从粒子聚成形 */
           var poll=setInterval(punchEnvelope,150);
-          setTimeout(function(){ clearInterval(poll); },2500);
-          punchEnvelope();
+          setTimeout(function(){ clearInterval(poll); },3400);
+          T(punchEnvelope,900);
 
           T(function(){ hideHud(true); },900);
           T(function(){ hideHud(true); },1800);

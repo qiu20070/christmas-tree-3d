@@ -1,5 +1,5 @@
 /* 圣诞树 · 缓存层：首次访问边用边存，之后打开直接读本地（不再重复下载 wasm / 模型） */
-const CACHE = 'xmas-tree-v2';
+const CACHE = 'xmas-tree-cache';
 
 const BASE = new URL('./', self.location).href;
 
@@ -19,7 +19,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+      await Promise.all(keys.filter((k) => k !== CACHE && k.indexOf('xmas-tree') === 0).map((k) => caches.delete(k)));
       await self.clients.claim();
     })()
   );

@@ -118,10 +118,10 @@
           }
           if(phase==='model'){
             var got=bytesDone(), real=got/TOTAL;
-            var p=0.32+real*0.5+Math.min(0.24, sec*0.012);
-            setPct(Math.min(0.92, Math.max(0.32, p)));
+            var p=0.30+real*0.55+0.32*(1-Math.exp(-sec/35));
+            setPct(Math.min(0.93, Math.max(0.30, p)));
             bootTitle.textContent='正在加载手势 AI 模型…';
-            left.textContent=(got/1048576).toFixed(1)+' / 20.0 MB'+(sec>45?'（网速偏慢，再等等）':'');
+            left.textContent=(got>500000 ? '已下载 '+(got/1048576).toFixed(1)+' / 20.0 MB' : '正在下载模型（约 20MB）')+(sec>45?'（网速偏慢，再等等）':'');
             right.textContent='已等待 '+Math.round(sec)+' 秒';
             show();
             return;

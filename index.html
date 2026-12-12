@@ -66,12 +66,22 @@
         }
 
         /* ---------- 摄像头按钮 ---------- */
+        var camTapped=0;
         b.addEventListener('click',function(){
+          camTapped=Date.now();
           if(busy) return;
           busy=true;
           b.textContent='正在申请摄像头…';
           setTimeout(function(){ busy=false; },2500);
         });
+
+        /* 直接看 app 的 video 有没有真的出画面 */
+        function camState(){
+          var v=document.querySelector('#root video');
+          if(!v) return 'no-el';
+          if(!v.srcObject) return 'no-stream';
+          return (v.videoWidth>0 && v.videoHeight>0) ? 'live' : 'dead';
+        }
         setInterval(function(){
           var txt=rootText();
           if(txt.indexOf('手势已开启')>=0){ wrap.style.display='none'; return; }
@@ -113,8 +123,19 @@
             if(bts<TOTAL*0.98){
               statusEl.innerHTML='AI 模型下载中 <b>'+pct+'%</b>（'+(bts/1048576).toFixed(1)+' / 约 9.1 MB）<br>第一次打开要等一会儿，别关页面';
             }else{
-              statusEl.innerHTML='模型已就位，正在初始化…<br>超过 20 秒没反应就点「📷 拍手识别」';
-              document.getElementById('shotBtn').style.display='inline-block';
+              var cs=camState();
+              if(camTapped && Date.now()-camTapped>7000 && cs!=='live'){
+                /* 点了按钮、模型也齐了，但摄像头 7 秒没出画面 —— 微信内核把摄像头挡住了 */
+                statusEl.innerHTML='<b>摄像头没出画面</b>（微信内核拦截）<br>两条路：点「📷 拍手识别」，或右上角 ··· → 在浏览器打开';
+                tip.style.display='block';
+                tip.textContent='微信里摄像头经常被内核拦住，不是你的手机问题。用「📷 拍手识别」，或者右上角 ··· → 在浏览器打开；在浏览器里手势是实时跟手的。';
+                document.getElementById('shotBtn').style.display='inline-block';
+              }else if(cs==='live'){
+                statusEl.innerHTML='摄像头已出画面，正在识别手…';
+              }else{
+                statusEl.innerHTML='模型已就位，正在初始化…<br>点「🎥 开启摄像头手势」并允许摄像头';
+                document.getElementById('shotBtn').style.display='inline-block';
+              }
             }
           }
           setTimeout(selfCheck,900);

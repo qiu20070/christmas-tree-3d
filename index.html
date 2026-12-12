@@ -165,7 +165,10 @@
           shot.textContent='识别中…';
           tip.style.display='block';
           tip.textContent='正在识别照片里的手…';
-          var done=function(msg){ shooting=false; shot.textContent='📷 拍手识别'; tip.textContent=msg; };
+          var done=function(msg){ shooting=false; shot.textContent='📷 拍手识别'; tip.textContent=msg;
+            /* 照片能拍成说明微信的相机权限已经通了 —— 顺手引导去开实时手势 */
+            if(!camTapped) statusEl.innerHTML='相机权限已通（照片能拍了）<br>再点「🎥 开启摄像头手势」就能实时跟手';
+          };
           if(typeof window.__handShot!=='function'){
             done('AI 还没加载完，等几秒再拍');
             return;

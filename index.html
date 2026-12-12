@@ -89,7 +89,7 @@
           return got;
         }
         function setPct(p){ fill.style.width=(Math.max(0,Math.min(1,p))*100).toFixed(1)+'%'; }
-        function show(){ if(Date.now()-t0<1800) return; boot.classList.remove('hide'); }
+        function show(){ if(Date.now()-t0<3000) return; boot.classList.remove('hide'); }
         function hide(){ boot.classList.add('hide'); }
 
         function rootText(){

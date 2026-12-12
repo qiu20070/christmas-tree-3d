@@ -132,24 +132,39 @@
         document.body.classList.add('intro');
         hideHud(true);
 
-        T(function(){ intro.classList.add('bloom'); },140);
-        T(function(){ skipTip.classList.add('show'); },900);
-
-        /* 自动"拆信"，让树自己聚起来 */
-        var poll=setInterval(punchEnvelope,180);
-        T(function(){ clearInterval(poll); },3200);
-
-        T(function(){ hideHud(true); },1000);
-        T(function(){ hideHud(true); },2200);
-        T(function(){ intro.classList.add('mode-dolly'); },1500);
-        T(function(){ text.classList.add('show'); },2500);
-        T(function(){ text.classList.remove('show'); },6200);
-        T(function(){ skipTip.classList.remove('show'); },7000);
-        T(function(){ hideHud(false); document.body.classList.remove('intro'); },8300);
-        T(finish,9400);
-
         intro.addEventListener('click',finish);
-        window.addEventListener('pointerdown',function(){ /* 让点击能被 treat 为跳过 */ },{passive:true});
+
+        /* 等 3D 场景真的能画出来了再开始计时，否则慢网下整段特效会被"提前放完" */
+        var waitStart=Date.now();
+        function ready(){
+          var c=document.querySelector('#root canvas[data-engine]');
+          return !!(c && c.width>2 && c.height>2);
+        }
+        function boot(){
+          if(!ready() && Date.now()-waitStart<7000){
+            hideHud(true);
+            setTimeout(boot,120);
+            return;
+          }
+          hideHud(true);
+          T(function(){ intro.classList.add('bloom'); },120);
+          T(function(){ skipTip.classList.add('show'); },1000);
+
+          /* 自动"拆信"：让树自己从粒子聚成形 */
+          var poll=setInterval(punchEnvelope,150);
+          setTimeout(function(){ clearInterval(poll); },2500);
+          punchEnvelope();
+
+          T(function(){ hideHud(true); },900);
+          T(function(){ hideHud(true); },1800);
+          T(function(){ intro.classList.add('mode-dolly'); },1200);
+          T(function(){ text.classList.add('show'); },2600);
+          T(function(){ text.classList.remove('show'); },6300);
+          T(function(){ skipTip.classList.remove('show'); },7100);
+          T(function(){ hideHud(false); document.body.classList.remove('intro'); },8300);
+          T(finish,9400);
+        }
+        setTimeout(boot,150);
       })();
 
       /* ================= 摄像头按钮 ================= */

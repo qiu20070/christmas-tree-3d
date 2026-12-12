@@ -98,7 +98,20 @@
         /* ---------- 状态自检：把"为什么还不能用"直接写在按钮下面 ---------- */
         var statusEl=document.getElementById('camStatus');
         var isWx=/MicroMessenger/i.test(navigator.userAgent);
-        var TOTAL=9.13*1048576;   /* 首次需要下载的 AI 模型总量（gzip 传输） */
+        var isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+        var perm='unknown';
+        try{
+          if(navigator.permissions&&navigator.permissions.query){
+            navigator.permissions.query({name:'camera'}).then(function(p){
+              perm=p.state; p.onchange=function(){ perm=p.state; };
+            }).catch(function(){});
+          }
+        }catch(e){}
+        /* 微信里给用户的"开权限"指引：安卓走系统设置，iPhone 只能换 Safari */
+        function permHelp(){
+          if(isIOS) return 'iPhone 微信不给摄像头 → 右上角 ··· → 在默认浏览器打开（Safari 会正常弹允许）';
+          return '手机设置 → 应用 → 微信 → 权限 → 相机 → <b>允许</b>，再回微信重开链接';
+        }
         /* 微信里先把「拍手识别」摆出来，别让人干等 */
         if(isWx){ document.getElementById('shotBtn').style.display='inline-block'; }
         (function selfCheck(){
@@ -113,13 +126,18 @@
             document.getElementById('shotBtn').style.display='inline-block';
           }else{
             var cs=camState();
-            if(camTapped && Date.now()-camTapped>8000 && cs!=='live'){
+            if(perm==='denied' && cs!=='live'){
+              statusEl.innerHTML='<b>摄像头权限已被拒绝</b><br>'+(isWx?permHelp():'点地址栏左侧的锁图标 → 摄像头 → 允许，再点一次按钮');
+              document.getElementById('shotBtn').style.display='inline-block';
+            }else if(camTapped && Date.now()-camTapped>8000 && cs!=='live'){
               /* 点了按钮、也等够了，摄像头还是没出画面 —— 微信内核把摄像头挡住了 */
               statusEl.innerHTML=isWx
-                ? '<b>摄像头没出画面</b>（微信内核拦截）<br>两条路：点「📷 拍手识别」，或右上角 ··· → 在浏览器打开'
+                ? '<b>摄像头没出画面</b>（微信拦截）<br>'+permHelp()
                 : '<b>摄像头没出画面</b>（权限被拒或设备被占用）<br>点地址栏左侧的图标把摄像头改成「允许」再点一次';
               tip.style.display='block';
-              tip.textContent='微信里摄像头经常被内核拦住，不是你的手机问题。用「📷 拍手识别」，或者右上角 ··· → 在浏览器打开；在浏览器里手势是实时跟手的。';
+              tip.textContent=isWx
+                ? '最稳的办法：右上角 ··· → 在浏览器打开，那里的手势是实时跟手的；微信里也能用「📷 拍手识别」。'
+                : '把浏览器地址栏左边的摄像头权限改成「允许」，再点一次按钮即可。';
               document.getElementById('shotBtn').style.display='inline-block';
             }else if(cs==='live'){
               statusEl.innerHTML='摄像头已出画面，正在识别手…';

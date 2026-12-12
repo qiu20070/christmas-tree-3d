@@ -17,7 +17,7 @@
         color:#eaf2ff;font:13px/1.5 -apple-system,"Microsoft YaHei",sans-serif;
         backdrop-filter:blur(10px);pointer-events:none;
         transition:opacity .45s ease;box-shadow:0 8px 28px rgba(0,0,0,.35)}
-      #boot.hide{opacity:0}
+      #boot.hide{opacity:0;visibility:hidden}
       #bootTitle{font-size:14px;margin-bottom:9px;letter-spacing:.3px}
       #bootBar{height:6px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
       #bootFill{display:block;height:100%;width:0;border-radius:99px;
@@ -48,7 +48,7 @@
   <body>
     <div id="root"></div>
 
-    <div id="boot">
+    <div id="boot" class="hide">
       <div id="bootTitle">正在加载 3D 圣诞树…</div>
       <div id="bootBar"><i id="bootFill"></i></div>
       <div id="bootMeta"><span id="bootLeft">马上就好</span><span id="bootRight">已等待 0 秒</span></div>
@@ -89,7 +89,7 @@
           return got;
         }
         function setPct(p){ fill.style.width=(Math.max(0,Math.min(1,p))*100).toFixed(1)+'%'; }
-        function show(){ boot.classList.remove('hide'); }
+        function show(){ if(Date.now()-t0<1800) return; boot.classList.remove('hide'); }
         function hide(){ boot.classList.add('hide'); }
 
         function rootText(){
@@ -121,7 +121,7 @@
             bootTitle.textContent='加载完成，点下方按钮开启摄像头';
             left.textContent='整个加载用了 '+readySec+' 秒';
             right.textContent='可以点了';
-            if(Date.now()-phaseStart>4500){ hide(); } else { show(); }
+            if(Date.now()-phaseStart>3000){ hide(); } else { show(); }
             return;
           }
           if(phase==='model'){

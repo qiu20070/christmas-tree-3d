@@ -61,7 +61,7 @@
         if(!boot||!b) return;
 
         /* ---------- 启动进度：读秒 + 进度条 ---------- */
-        var t0=Date.now(), phaseStart=Date.now(), phase='scene', busy=false;
+        var t0=Date.now(), phaseStart=Date.now(), phase='scene', busy=false, readySec=0;
         var FILES={'gesture_recognizer.task':8373440,'vision_wasm_internal.wasm':12425600,'vision_wasm_internal.js':205745};
         var TOTAL=0; for(var k in FILES){ TOTAL+=FILES[k]; }
 
@@ -91,7 +91,7 @@
             : txt.indexOf('正在请求摄像头')>=0 ? 'cam'
             : txt.indexOf('点「开启摄像头手势」')>=0 ? 'aiReady'
             : /INITIALIZING/i.test(txt) ? 'model' : 'scene';
-          if(now!==phase){ phase=now; phaseStart=Date.now(); }
+          if(now!==phase){ phase=now; phaseStart=Date.now(); if(now==='aiReady') readySec=Math.round(sec); }
 
           if(phase==='ready'){ setPct(1); hide(); return; }
 
@@ -99,14 +99,14 @@
             setPct(1);
             bootTitle.textContent='摄像头启动中…';
             left.textContent = (Date.now()-phaseStart)<6000 ? '弹窗出现请点「允许」' : '还没画面？点「再试一次」';
-            right.textContent='已等待 '+Math.round(sec)+' 秒';
+            right.textContent='摄像头已等 '+Math.round((Date.now()-phaseStart)/1000)+' 秒';
             show();
             return;
           }
           if(phase==='aiReady'){
             setPct(1);
             bootTitle.textContent='加载完成，点下方按钮开启摄像头';
-            left.textContent='整个加载用了 '+Math.round(sec)+' 秒';
+            left.textContent='整个加载用了 '+readySec+' 秒';
             right.textContent='可以点了';
             if(Date.now()-phaseStart>4500){ hide(); } else { show(); }
             return;

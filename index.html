@@ -129,7 +129,8 @@
             var p=0.30+real*0.55+0.32*(1-Math.exp(-sec/35));
             setPct(Math.min(0.93, Math.max(0.30, p)));
             bootTitle.textContent='正在加载手势 AI 模型…';
-            left.textContent=(got>500000 ? '已下载 '+(got/1048576).toFixed(1)+' / 9.0 MB' : '正在下载模型（约 9MB）')+(sec>45?'（网速偏慢，再等等）':'');
+            var shown=Math.min(got,9439292)/1048576;
+            left.textContent=(got>500000 ? '已下载 '+shown.toFixed(1)+' / 9.0 MB' : '正在下载模型（约 9MB）')+(sec>45?'（网速偏慢，再等等）':'');
             right.textContent='已等待 '+Math.round(sec)+' 秒';
             show();
             return;

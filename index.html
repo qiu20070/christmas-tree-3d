@@ -115,7 +115,9 @@
             var cs=camState();
             if(camTapped && Date.now()-camTapped>8000 && cs!=='live'){
               /* 点了按钮、也等够了，摄像头还是没出画面 —— 微信内核把摄像头挡住了 */
-              statusEl.innerHTML='<b>摄像头没出画面</b>（微信内核拦截）<br>两条路：点「📷 拍手识别」，或右上角 ··· → 在浏览器打开';
+              statusEl.innerHTML=isWx
+                ? '<b>摄像头没出画面</b>（微信内核拦截）<br>两条路：点「📷 拍手识别」，或右上角 ··· → 在浏览器打开'
+                : '<b>摄像头没出画面</b>（权限被拒或设备被占用）<br>点地址栏左侧的图标把摄像头改成「允许」再点一次';
               tip.style.display='block';
               tip.textContent='微信里摄像头经常被内核拦住，不是你的手机问题。用「📷 拍手识别」，或者右上角 ··· → 在浏览器打开；在浏览器里手势是实时跟手的。';
               document.getElementById('shotBtn').style.display='inline-block';

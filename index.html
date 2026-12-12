@@ -8,7 +8,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <link rel="preload" href="./mediapipe/wasm/vision_wasm_internal.js" as="script" />
     <title>🎄 粒子圣诞树 · 手势控制</title>
-    <script type="module" crossorigin src="./assets/index-v10.js"></script>
+    <script type="module" crossorigin src="./assets/index-v11.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-DPqUomeV.css">
     <style>
       #boot{position:fixed;left:50%;top:11%;transform:translateX(-50%);z-index:2147483001;
@@ -29,6 +29,9 @@
         background:rgba(18,22,36,.82);color:#fff;font:15px/1.2 -apple-system,"Microsoft YaHei",sans-serif;
         cursor:pointer;backdrop-filter:blur(8px);white-space:nowrap;touch-action:manipulation}
       #camBtn:active{background:rgba(40,48,72,.9)}
+      #shotBtn{display:none;padding:9px 18px;border-radius:999px;border:1px dashed rgba(255,255,255,.4);
+        background:rgba(18,22,36,.7);color:#cfe3ff;font:13px/1.2 -apple-system,"Microsoft YaHei",sans-serif;
+        cursor:pointer;white-space:nowrap;touch-action:manipulation}
       #camTip{display:none;color:#ffd9d9;background:rgba(30,10,14,.78);border:1px solid rgba(255,120,120,.35);
         padding:7px 12px;border-radius:10px;font:12px/1.45 -apple-system,"Microsoft YaHei",sans-serif;
         text-align:center;max-width:92vw}
@@ -45,6 +48,8 @@
 
     <div id="camWrap">
       <button id="camBtn" type="button">🎥 开启摄像头手势</button>
+      <button id="shotBtn" type="button">📷 拍手识别</button>
+      <input id="shotFile" type="file" accept="image/*" capture="user" style="display:none">
       <div id="camTip"></div>
     </div>
 
@@ -142,11 +147,39 @@
           if(/拒绝|拦住|占用|读不到|没检测到|没开放|不允许|用不了|暂时/.test(txt)){
             if(!busy && b.textContent.indexOf('再试一次')<0) b.textContent='🔁 再试一次';
             tip.style.display='block';
+            shot.style.display='inline-block';
             tip.textContent=/MicroMessenger/i.test(navigator.userAgent)
-              ? '微信内置浏览器权限较严：点右上角 ··· → 在浏览器打开；不开摄像头也能拖动旋转、双指缩放'
-              : '不开摄像头也能拖动旋转、双指缩放；点「再试一次」可重新申请权限';
+              ? '微信不给摄像头就直接「📷 拍手识别」，一样能玩；想实时控制就点右上角 ··· → 在浏览器打开'
+              : '拿不到摄像头也能「📷 拍手识别」，或者拖动旋转、双指缩放玩';
           }
         },700);
+
+        /* ---------- 拍照识别（微信里拿不到实时摄像头时的兜底） ---------- */
+        var shot=document.getElementById('shotBtn'), shotFile=document.getElementById('shotFile'), shooting=false;
+        shot.addEventListener('click',function(){
+          if(shooting) return;
+          shotFile.value='';
+          shotFile.click();
+        });
+        shotFile.addEventListener('change',function(){
+          var f=shotFile.files && shotFile.files[0];
+          if(!f) return;
+          shooting=true;
+          shot.textContent='识别中…';
+          tip.style.display='block';
+          tip.textContent='正在识别照片里的手…';
+          var done=function(msg){ shooting=false; shot.textContent='📷 拍手识别'; tip.textContent=msg; };
+          if(typeof window.__handShot!=='function'){
+            done('AI 还没加载完，等顶部进度条走完再拍');
+            return;
+          }
+          window.__handShot(f).then(function(r){
+            if(r==='ok') done('照片识别完成，看看树有没有反应；还不行就换张手掌正对镜头的照片');
+            else if(r==='not-ready') done('AI 还在加载，等进度条走完再拍一次');
+            else if(r==='no-bitmap') done('这台手机的浏览器不支持照片识别，点右上角 ··· → 在浏览器打开');
+            else done('这张没识别出手，换个角度、手掌正对镜头再拍一张');
+          }).catch(function(){ done('识别失败，再拍一张试试'); });
+        });
       })();
     </script>
   </body>

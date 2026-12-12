@@ -79,9 +79,14 @@
         function show(){ boot.classList.remove('hide'); }
         function hide(){ boot.classList.add('hide'); }
 
+        function rootText(){
+          var el=document.getElementById('root');
+          return el && el.textContent ? el.textContent : '';
+        }
+
         function tick(){
           var sec=(Date.now()-t0)/1000;
-          var txt=document.body.textContent||'';
+          var txt=rootText();
           var now = txt.indexOf('手势已开启')>=0 ? 'ready'
             : txt.indexOf('正在请求摄像头')>=0 ? 'cam'
             : txt.indexOf('点「开启摄像头手势」')>=0 ? 'aiReady'
@@ -132,7 +137,7 @@
           setTimeout(function(){ busy=false; },2500);
         });
         setInterval(function(){
-          var txt=document.body.textContent||'';
+          var txt=rootText();
           if(txt.indexOf('手势已开启')>=0){ wrap.style.display='none'; return; }
           if(/拒绝|拦住|占用|读不到|没检测到|没开放|不允许|用不了|暂时/.test(txt)){
             if(!busy && b.textContent.indexOf('再试一次')<0) b.textContent='🔁 再试一次';

@@ -113,29 +113,28 @@
           var txt=rootText();
           if(txt.indexOf('手势已开启')>=0){ statusEl.textContent=''; return; }
           var md=navigator.mediaDevices&&navigator.mediaDevices.getUserMedia;
+          var modelReady=typeof window.__handShot==='function';
+          var loadingTxt=/INITIALIZING|下载|加载|LOADING/i.test(txt);
           if(!md){
             statusEl.innerHTML=isWx
               ? '这个浏览器<b>不给摄像头</b>（微信内置浏览器常见）<br>点下面「📷 拍手识别」，或右上角 ··· → 在浏览器打开'
               : '这个浏览器不给摄像头，点「📷 拍手识别」也能玩';
             document.getElementById('shotBtn').style.display='inline-block';
+          }else if(!modelReady && (loadingTxt || modelBytes()<TOTAL*0.5)){
+            statusEl.innerHTML='正在加载 AI 手势模型…（首次约 9 MB）<br>网慢要等一两分钟，别关页面';
           }else{
-            var bts=modelBytes(), pct=Math.min(99,Math.round(bts/TOTAL*100));
-            if(bts<TOTAL*0.98){
-              statusEl.innerHTML='AI 模型下载中 <b>'+pct+'%</b>（'+(bts/1048576).toFixed(1)+' / 约 9.1 MB）<br>第一次打开要等一会儿，别关页面';
+            var cs=camState();
+            if(camTapped && Date.now()-camTapped>7000 && cs!=='live'){
+              /* 点了按钮、模型也齐了，但摄像头 7 秒没出画面 —— 微信内核把摄像头挡住了 */
+              statusEl.innerHTML='<b>摄像头没出画面</b>（微信内核拦截）<br>两条路：点「📷 拍手识别」，或右上角 ··· → 在浏览器打开';
+              tip.style.display='block';
+              tip.textContent='微信里摄像头经常被内核拦住，不是你的手机问题。用「📷 拍手识别」，或者右上角 ··· → 在浏览器打开；在浏览器里手势是实时跟手的。';
+              document.getElementById('shotBtn').style.display='inline-block';
+            }else if(cs==='live'){
+              statusEl.innerHTML='摄像头已出画面，正在识别手…';
             }else{
-              var cs=camState();
-              if(camTapped && Date.now()-camTapped>7000 && cs!=='live'){
-                /* 点了按钮、模型也齐了，但摄像头 7 秒没出画面 —— 微信内核把摄像头挡住了 */
-                statusEl.innerHTML='<b>摄像头没出画面</b>（微信内核拦截）<br>两条路：点「📷 拍手识别」，或右上角 ··· → 在浏览器打开';
-                tip.style.display='block';
-                tip.textContent='微信里摄像头经常被内核拦住，不是你的手机问题。用「📷 拍手识别」，或者右上角 ··· → 在浏览器打开；在浏览器里手势是实时跟手的。';
-                document.getElementById('shotBtn').style.display='inline-block';
-              }else if(cs==='live'){
-                statusEl.innerHTML='摄像头已出画面，正在识别手…';
-              }else{
-                statusEl.innerHTML='模型已就位，正在初始化…<br>点「🎥 开启摄像头手势」并允许摄像头';
-                document.getElementById('shotBtn').style.display='inline-block';
-              }
+              statusEl.innerHTML='模型已就位，正在初始化…<br>点「🎥 开启摄像头手势」并允许摄像头';
+              document.getElementById('shotBtn').style.display='inline-block';
             }
           }
           setTimeout(selfCheck,900);

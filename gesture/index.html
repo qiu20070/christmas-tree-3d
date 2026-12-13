@@ -3144,7 +3144,7 @@ async function start() {
     }
     if (!landmarker) {
       await warm;
-      stateEl.textContent = '初始化手势引擎…';
+      stateEl.textContent = '正在初始化手势引擎（第一次约 10–30 秒，请稍等）…';
       landmarker = await buildLandmarker();
     }
     running = true;

@@ -3088,7 +3088,10 @@ function analyze(lm) {
   const fy = lm[8].y - lm[5].y;
   const flen = Math.hypot(fx, fy) || 1e-6;
   const hx = fx / flen;
-  return { cx: 1 - cx, cy, size, ext, hx, fy: fy / flen, open: ext >= 4, fist: ext <= 1, lm };
+  // 食指是不是伸着：伸着就是“指方向”，不能算握拳，否则一指就把树炸开了
+  const indexOut = Math.hypot(lm[8].x - lm[0].x, lm[8].y - lm[0].y) >
+    Math.hypot(lm[6].x - lm[0].x, lm[6].y - lm[0].y) * 1.08;
+  return { cx: 1 - cx, cy, size, ext, hx, fy: fy / flen, indexOut, open: ext >= 4, fist: ext <= 1 && !indexOut, lm };
 }
 
 function withTimeout(promise, ms, label) {
@@ -3210,20 +3213,22 @@ async function start() {
 
 function control(dt) {
   const now = performance.now();
-  const hand = lastHand && now - lastSeen < 650 ? lastHand : null;
+  const hand = lastHand && now - lastSeen < 750 ? lastHand : null;
   cooldown = Math.max(0, cooldown - dt * 1000);
   // 手离开满 8 秒，树进入“呼吸”待机（挂饰略微亮一档、缓慢起伏）
   const idleOn = running && !hand && now - lastSeen > 8000;
   idleState.glow += ((idleOn ? 1 : 0) - idleState.glow) * Math.min(1, dt * (idleOn ? 0.65 : 2.6));
 
   if (!hand) {
-    // 手离开画面：一切回到树的本来形状 —— 炸开的粒子收回来、缩放和角度归位
+    // 手离开画面：慢慢放松，不做瞬移式的“归位”。
+    // 0.75 秒的宽容时间 + 渐进松开，避免识别偶尔丢一帧就抖一下。
+    const lostFor = now - lastSeen;
+    const release = clamp((lostFor - 750) / 900, 0, 1); // 0 → 1 缓 0.9 秒
     burst.target = 0;
     baseSize = 0;
-    yawVel *= Math.pow(0.1, dt);
-    yaw = lerp(yaw, 0, ease(dt, 0.22));
-    pitch = lerp(pitch, 0, ease(dt, 0.2));
-    zoom = lerp(zoom, 1, ease(dt, 0.28));
+    yawVel *= Math.pow(0.55, dt); // 手离开后慢慢刹住，不再硬拽回正面
+    pitch = lerp(pitch, 0, ease(dt, 0.18) * release);
+    zoom = lerp(zoom, 1, ease(dt, 0.22) * release);
     modeText = running ? (idleOn ? '未检测到手 · 树在轻轻呼吸' : '未检测到手 · 树恢复原样') : '手势未开启';
   } else {
     const dx = hand.cx - 0.5;
@@ -3267,7 +3272,8 @@ function control(dt) {
     }
   }
 
-  burst.value += (burst.target - burst.value) * Math.min(1, dt * 4.4);
+  const burstRate = burst.target > burst.value ? 4.4 : 2.1; // 炸开快、收回慢，收回不突兀
+  burst.value += (burst.target - burst.value) * Math.min(1, dt * burstRate);
   V.yaw = yaw;
   V.pitch = pitch;
   V.zoom = zoom;
@@ -3293,7 +3299,7 @@ function drawPreview() {
     pctx.lineWidth = 1.5;
     pctx.strokeRect(w * 0.16, h * 0.12, w * 0.68, h * 0.76);
   }
-  if (lastHand && performance.now() - lastSeen < 650) {
+  if (lastHand && performance.now() - lastSeen < 750) {
     pctx.save();
     pctx.strokeStyle = 'rgba(120,215,255,.85)';
     pctx.lineWidth = 2;

@@ -26,7 +26,7 @@ const SETTINGS = Object.freeze({
   festiveGold: [1.00, 0.75, 0.31],
   bloomThreshold: 0.20,
   bloomStrength: 1.53,
-  maxRenderHeight: 1080,
+  maxRenderHeight: 820,
   phases: { firstTouch: .78, secondTouch: 1.62, ribbonStart: 1.62, ribbonEnd: 6.80, crown: 7.25, decor: 7.38, title: 8.05 },
 });
   </script>
@@ -2772,7 +2772,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const particles = makeTree(SETTINGS.treeParticles, SETTINGS.lowerCanopyParticles, SETTINGS.upperCanopyParticles);
 const rings = makeRings(SETTINGS.groundParticles);
 const backdrop = createArcticBackdrop(arctic);
-const drawOverlay = createOverlay(accents, { titleAt: SETTINGS.phases.title, snowCount: 229, titleY: 839 });
+const drawOverlay = createOverlay(accents, { titleAt: SETTINGS.phases.title, snowCount: 168, titleY: 839 });
 let scene;
 let elapsed = 0;
 let lastStamp;
@@ -2791,11 +2791,16 @@ let renderQuality = 1;
 let frameMs = 16.7;
 let overlayTick = 0;
 let frameTick = 0;
+// 机器实在吃力时，可以在网址后面加 ?q=0.7 手动锁一个更低的渲染分辨率
+const qualityCap = (() => {
+  const value = parseFloat(new URLSearchParams(location.search).get('q'));
+  return Number.isFinite(value) ? Math.min(1, Math.max(0.4, value)) : 1;
+})();
 
 function fit() {
   const box = stage.getBoundingClientRect();
   const base = Math.min(devicePixelRatio || 1, 2, SETTINGS.maxRenderHeight / Math.max(1, box.height));
-  const ratio = Math.max(0.72, base * renderQuality);
+  const ratio = Math.max(0.58, base * Math.min(renderQuality, qualityCap));
   const height = Math.max(2, Math.round(box.height * ratio));
   const width = Math.max(2, Math.round(box.width * ratio));
   if (canvas.width === width && canvas.height === height && accents.width === width && accents.height === height) return;
@@ -2853,17 +2858,17 @@ function paint(time) {
     ? `translate(${(camera.shiftX * 7).toFixed(3)}%, ${(camera.shiftY * 4).toFixed(3)}%) scale(${(1 + .068 * parallax).toFixed(4)})` : '';
   scene.draw(time, camera, opening);
   // 性能吃紧时雪花/代码水印隔帧重画，肉眼几乎看不出，但省下一大截
-  if (renderQuality > 0.85 || (overlayTick++ & 1) === 0) drawOverlay(time, camera, opening);
+  if ((overlayTick++ & 1) === 0) drawOverlay(time, camera, opening);
 }
 
 // 自适应画质：掉帧就把渲染分辨率往下调一点，顺了再慢慢调回去
 function adaptQuality() {
-  if (frameMs > 22 && renderQuality > 0.62) {
-    renderQuality = Math.max(0.62, renderQuality - 0.16);
+  if (frameMs > 26 && renderQuality > 0.56) {
+    renderQuality = Math.max(0.56, renderQuality - 0.14);
     frameMs = 16.7;
     fit();
     paint(elapsed);
-  } else if (frameMs < 13 && renderQuality < 1) {
+  } else if (frameMs < 15 && renderQuality < 1) {
     renderQuality = Math.min(1, renderQuality + 0.08);
     frameMs = 16.7;
     fit();
@@ -3323,7 +3328,7 @@ function ensureLoop() { if (!loopStarted) { loopStarted = true; requestAnimation
 const detCanvas = document.createElement('canvas');
 const detCtx = detCanvas.getContext('2d', { alpha: false });
 let detectMs = 0;
-let detectInterval = 70; // 毫秒：约 14 次/秒，够跟手又省性能
+let detectInterval = 90; // 毫秒：先慢一点，忙的时候再降频，把时间让给画面
 
 function loop(stamp) {
   const dt = lastStamp ? Math.min(0.06, Math.max(0, (stamp - lastStamp) / 1000)) : 0.016;
@@ -3344,7 +3349,9 @@ function loop(stamp) {
       const result = landmarker.detectForVideo(detCanvas, stamp);
       detectMs = detectMs * 0.75 + (performance.now() - t0) * 0.25;
       // 识别慢就自动降频，把时间让给画面
-      detectInterval = detectMs > 28 ? 120 : detectMs > 17 ? 90 : 65;
+      detectInterval = detectMs > 26 ? 150 : detectMs > 16 ? 110 : 90;
+      // 手不在画面里的时候没必要一直高频跑模型，放慢一点，把 GPU/CPU 全让给画面
+      if (performance.now() - lastSeen > 1500 && detectInterval < 260) detectInterval = 260;
       const lm = result && result.landmarks && result.landmarks[0];
       if (lm) { lastHand = analyze(lm); lastSeen = performance.now(); }
     } catch (error) { /* 跳帧 */ }

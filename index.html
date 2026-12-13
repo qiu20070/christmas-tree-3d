@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#000000">
   <meta name="color-scheme" content="dark">
   <title>Merry Christmas</title>
+<link rel="preconnect" href="https://fastly.jsdelivr.net" crossorigin>
+<link rel="dns-prefetch" href="https://fastly.jsdelivr.net">
   <script>
 // Main controls. Color channels run from 0 to 1; animation cues are in seconds.
 const SETTINGS = Object.freeze({
@@ -2998,6 +3000,8 @@ function playBgmOnce() {
     window.removeEventListener('keydown', started);
     resume();
     playBgmOnce();
+    // 树在长大这 8~10 秒里，后台先把手势引擎下载起来，等点了「开启手势」就能直接用
+    if (window.__warmGesture) { try { window.__warmGesture(); } catch (error) {} }
   };
   gate.addEventListener('pointerdown', started);
   window.addEventListener('keydown', started);
@@ -3040,7 +3044,10 @@ function playBgmOnce() {
 </div>
 
 <script type="module">
-import { FilesetResolver, HandLandmarker } from './gesture/vendor/mediapipe/vision_bundle.mjs';
+// 引擎和模型走 jsDelivr（国内有加速节点），比 github.io 直连快很多；
+// 万一 CDN 挂掉，下面有本地目录兜底。
+const CDN = 'https://fastly.jsdelivr.net/gh/qiu20070/christmas-tree-3d@gh-pages/gesture/vendor';
+import { FilesetResolver, HandLandmarker } from 'https://fastly.jsdelivr.net/gh/qiu20070/christmas-tree-3d@gh-pages/gesture/vendor/mediapipe/vision_bundle.mjs';
 
 const HUD = document.getElementById('gh');
 const video = document.getElementById('gh-video');
@@ -3109,9 +3116,25 @@ function withTimeout(promise, ms, label) {
 }
 
 async function buildLandmarker() {
-  const fileset = await FilesetResolver.forVisionTasks('./gesture/vendor/mediapipe/wasm');
+  // 先走 CDN，CDN 不通再退回同目录下的本地文件
+  const localVendor = /\/gesture\/?$/.test(location.pathname) ? './vendor' : './gesture/vendor';
+  const tries = [CDN, localVendor];
+  let lastError = null;
+  for (const base of tries) {
+    try {
+      return await buildWith(base);
+    } catch (error) {
+      lastError = error;
+      console.warn('[gesture] 引擎加载失败，换下一来源', base, error);
+    }
+  }
+  throw lastError || new Error('engine unavailable');
+}
+
+async function buildWith(base) {
+  const fileset = await FilesetResolver.forVisionTasks(base + '/mediapipe/wasm');
   const options = (delegate) => ({
-    baseOptions: { modelAssetPath: './gesture/vendor/models/hand_landmarker.task', delegate },
+    baseOptions: { modelAssetPath: base + '/models/hand_landmarker.task', delegate },
     runningMode: 'VIDEO',
     numHands: 1,
     minHandDetectionConfidence: 0.5,
@@ -3140,10 +3163,9 @@ function show() { HUD.classList.add('on'); }
 // 首次要点下载约 17MB（引擎 wasm 8.3MB + 手部模型 7.5MB），
 // 这里自己带进度把文件先拉一遍：既能显示进度，也让后面的 MediaPipe 直接命中缓存。
 const ASSET_URLS = [
-  './gesture/vendor/mediapipe/vision_bundle.mjs',
-  './gesture/vendor/mediapipe/wasm/vision_wasm_internal.js',
-  './gesture/vendor/mediapipe/wasm/vision_wasm_internal.wasm',
-  './gesture/vendor/models/hand_landmarker.task',
+  CDN + '/mediapipe/wasm/vision_wasm_internal.js',
+  CDN + '/mediapipe/wasm/vision_wasm_internal.wasm',
+  CDN + '/models/hand_landmarker.task',
 ];
 const EXPECTED_BYTES = 17.0 * 1024 * 1024;
 const assetProgress = { got: 0 };
@@ -3407,6 +3429,7 @@ for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'touchend', 't
   target.addEventListener(type, () => { showRaw = false; });
 }
 window.__gesture = { start, state: () => ({ running, yaw, pitch, zoom, modeText }) };
+window.__warmGesture = warmAssets;
 ensureLoop();
 window.__gsim = (lm) => { lastHand = analyze(lm); lastSeen = performance.now(); V.weight = 1; ensureLoop(); };
 window.__gclear = () => { lastHand = null; lastSeen = -1e9; };

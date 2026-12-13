@@ -3044,9 +3044,35 @@ function playBgmOnce() {
 </div>
 
 <script type="module">
-// 引擎和模型走 jsDelivr（国内有加速节点），比 github.io 直连快很多；
-// 万一 CDN 挂掉，下面有本地目录兜底。
-const CDN = 'https://fastly.jsdelivr.net/gh/qiu20070/christmas-tree-3d@gh-pages/gesture/vendor';
+// 引擎和模型有三个镜像，进页面时先各自探一下首包速度，谁快就走谁；
+// 全都不通再退回同目录下的本地文件。
+const MIRRORS = [
+  'https://fastly.jsdelivr.net/gh/qiu20070/christmas-tree-3d@gh-pages/gesture/vendor',
+  'https://gcore.jsdelivr.net/gh/qiu20070/christmas-tree-3d@gh-pages/gesture/vendor',
+  'https://testingcf.jsdelivr.net/gh/qiu20070/christmas-tree-3d@gh-pages/gesture/vendor',
+  'https://qiu20070.github.io/christmas-tree-3d/gesture/vendor',
+];
+let chosenBase = MIRRORS[0];
+let mirrorPick = null;
+function pickMirror() {
+  if (mirrorPick) return mirrorPick;
+  const probe = (base) => new Promise((resolve) => {
+    const t0 = performance.now();
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4500);
+    fetch(base + '/mediapipe/wasm/vision_wasm_internal.js', { method: 'HEAD', cache: 'no-store', signal: ctrl.signal })
+      .then((res) => { clearTimeout(timer); resolve({ base, ms: res.ok ? performance.now() - t0 : 9e9 }); })
+      .catch(() => { clearTimeout(timer); resolve({ base, ms: 9e9 }); });
+  });
+  mirrorPick = Promise.all(MIRRORS.map(probe)).then((list) => {
+    list.sort((a, b) => a.ms - b.ms);
+    const best = list[0];
+    if (best && best.ms < 9e9) chosenBase = best.base;
+    console.log('[gesture] 镜像测速', list.map((x) => x.base.split('/')[2] + ':' + Math.round(x.ms)).join(' '), '→', chosenBase);
+    return chosenBase;
+  });
+  return mirrorPick;
+}
 import { FilesetResolver, HandLandmarker } from 'https://fastly.jsdelivr.net/gh/qiu20070/christmas-tree-3d@gh-pages/gesture/vendor/mediapipe/vision_bundle.mjs';
 
 const HUD = document.getElementById('gh');
@@ -3116,11 +3142,12 @@ function withTimeout(promise, ms, label) {
 }
 
 async function buildLandmarker() {
-  // 先走 CDN，CDN 不通再退回同目录下的本地文件
+  await pickMirror();
+  // 先走测速选出的镜像，不通再依次试其它镜像和本地文件
   const localVendor = /\/gesture\/?$/.test(location.pathname) ? './vendor' : './gesture/vendor';
-  const tries = [CDN, localVendor];
+  const order = [chosenBase].concat(MIRRORS.filter((m) => m !== chosenBase), [localVendor]);
   let lastError = null;
-  for (const base of tries) {
+  for (const base of order) {
     try {
       return await buildWith(base);
     } catch (error) {
@@ -3162,10 +3189,10 @@ function show() { HUD.classList.add('on'); }
 
 // 首次要点下载约 17MB（引擎 wasm 8.3MB + 手部模型 7.5MB），
 // 这里自己带进度把文件先拉一遍：既能显示进度，也让后面的 MediaPipe 直接命中缓存。
-const ASSET_URLS = [
-  CDN + '/mediapipe/wasm/vision_wasm_internal.js',
-  CDN + '/mediapipe/wasm/vision_wasm_internal.wasm',
-  CDN + '/models/hand_landmarker.task',
+const ASSET_FILES = [
+  '/mediapipe/wasm/vision_wasm_internal.js',
+  '/mediapipe/wasm/vision_wasm_internal.wasm',
+  '/models/hand_landmarker.task',
 ];
 const EXPECTED_BYTES = 17.0 * 1024 * 1024;
 const assetProgress = { got: 0 };
@@ -3198,7 +3225,9 @@ function warmAssets() {
     stateEl.textContent = '下载手势引擎 ' + pct + '% · ' + mb + 'MB · ' + sec + 's';
   }, 250);
   warmTimer = ui;
-  warmPromise = Promise.all(ASSET_URLS.map(warm)).then(() => { clearInterval(ui); });
+  warmPromise = pickMirror()
+    .then((base) => Promise.all(ASSET_FILES.map((f) => warm(base + f))))
+    .then(() => { clearInterval(ui); });
   return warmPromise;
 }
 

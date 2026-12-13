@@ -3170,11 +3170,14 @@ function control(dt) {
   cooldown = Math.max(0, cooldown - dt * 1000);
 
   if (!hand) {
+    // 手离开画面：一切回到树的本来形状 —— 炸开的粒子收回来、缩放和角度归位
+    burst.target = 0;
+    baseSize = 0;
     yawVel *= Math.pow(0.1, dt);
     yaw = lerp(yaw, 0, ease(dt, 0.22));
     pitch = lerp(pitch, 0, ease(dt, 0.2));
     zoom = lerp(zoom, 1, ease(dt, 0.28));
-    modeText = running ? '未检测到手' : '手势未开启';
+    modeText = running ? '未检测到手 · 树恢复原样' : '手势未开启';
   } else {
     const dx = hand.cx - 0.5;
     const dy = hand.cy - 0.52;

@@ -3051,6 +3051,13 @@ function analyze(lm) {
   return { cx: 1 - cx, cy, size, ext, hx, fy: fy / flen, open: ext >= 4, fist: ext <= 1, lm };
 }
 
+function withTimeout(promise, ms, label) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(label + ' timeout')), ms)),
+  ]);
+}
+
 async function buildLandmarker() {
   const fileset = await FilesetResolver.forVisionTasks('./vendor/mediapipe/wasm');
   const options = (delegate) => ({
@@ -3061,11 +3068,18 @@ async function buildLandmarker() {
     minHandPresenceConfidence: 0.5,
     minTrackingConfidence: 0.45,
   });
+  // 有些显卡/浏览器在 GPU 委托上会直接卡死（既不报错也不返回），所以给 6 秒上限，
+  // 超时就换 CPU 跑；CPU 只是每帧慢一点，功能完全一样。
+  const gpu = HandLandmarker.createFromOptions(fileset, options('GPU'));
+  let chosen = null;
   try {
-    return await HandLandmarker.createFromOptions(fileset, options('GPU'));
+    chosen = await withTimeout(gpu, 6000, 'gpu');
   } catch (error) {
-    return await HandLandmarker.createFromOptions(fileset, options('CPU'));
+    stateEl.textContent = '显卡初始化太慢，改用 CPU 模式…';
+    chosen = await withTimeout(HandLandmarker.createFromOptions(fileset, options('CPU')), 25000, 'cpu');
   }
+  gpu.then((late) => { if (late !== chosen) { try { late.close(); } catch (error) { /* ignore */ } } }).catch(() => {});
+  return chosen;
 }
 
 function show() { HUD.classList.add('on'); }

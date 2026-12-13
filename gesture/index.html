@@ -2768,11 +2768,6 @@ const accents = document.querySelector('#accents');
 const arctic = document.querySelector('#arctic');
 let canvas = document.querySelector('#scene');
 const qa = new URLSearchParams(location.search).get('qa');
-// 专属祝福：网址后面加 ?to=名字 就能让收件人看到自己的名字，?msg= 可以换祝福语
-const urlQuery = new URLSearchParams(location.search);
-const recipient = (urlQuery.get('to') || '').trim().slice(0, 12);
-const wishText = (urlQuery.get('msg') || '愿这一树的灯，照亮你整个冬天').trim().slice(0, 40);
-if (recipient) document.title = `Merry Christmas · 致 ${recipient}`;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const particles = makeTree(SETTINGS.treeParticles, SETTINGS.lowerCanopyParticles, SETTINGS.upperCanopyParticles);
 const rings = makeRings(SETTINGS.groundParticles);
@@ -2985,16 +2980,7 @@ if (qa === null) {
   sub.textContent = '\u266a  \u70b9\u51fb\u5f00\u542f\u5723\u8bde\u60ca\u559c  \u266a';
   sub.style.cssText = 'margin-top:.9em;font-family:system-ui,-apple-system,sans-serif;font-size:clamp(12px,1.5cqw,19px);font-weight:500;letter-spacing:.18em;opacity:.86;';
   inner.appendChild(title);
-  if (recipient) {
-    const to = document.createElement('div');
-    to.textContent = `致  ${recipient}`;
-    to.style.cssText = 'margin-top:.28em;font-size:clamp(20px,3.1cqw,40px);letter-spacing:.14em;color:#fff4dc;text-shadow:0 0 26px rgba(255,208,130,.55);';
-    const line = document.createElement('div');
-    line.textContent = wishText;
-    line.style.cssText = 'margin-top:.7em;font-size:clamp(11px,1.34cqw,17px);letter-spacing:.12em;opacity:.78;color:#e8f1fb;';
-    inner.appendChild(to);
-    inner.appendChild(line);
-  }
+
   inner.appendChild(sub);
   gate.appendChild(inner);
   stage.appendChild(gate);
@@ -3006,17 +2992,6 @@ if (qa === null) {
     window.removeEventListener('keydown', started);
     resume();
     if (bgm) bgm.play().catch(() => {});
-    if (recipient) {
-      // 开场散去后，把专属祝福轻轻挂在画面顶部，一直陪着这棵树
-      const wish = document.createElement('div');
-      wish.textContent = `致 ${recipient} · 圣诞快乐`;
-      wish.style.cssText = 'position:absolute;left:0;right:0;top:5.5%;z-index:12;text-align:center;'
-        + 'font-family:Georgia,"Times New Roman",serif;font-size:clamp(12px,1.7cqw,21px);'
-        + 'letter-spacing:.26em;color:#fff2d8;text-shadow:0 0 22px rgba(255,206,130,.5);'
-        + 'opacity:0;transition:opacity 1.6s ease;pointer-events:none;';
-      stage.appendChild(wish);
-      requestAnimationFrame(() => { wish.style.opacity = '.9'; });
-    }
   };
   gate.addEventListener('pointerdown', started);
   window.addEventListener('keydown', started);

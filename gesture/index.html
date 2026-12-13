@@ -187,6 +187,8 @@ const TREE_TAPER = 0.84;
 const burstState = { value: 0, target: 0, render: 0 };
 // 待机呼吸：手离开画面 8 秒后，挂饰自己亮一档，像树上有人在轻轻换气
 const idleState = { glow: 0 };
+// 祝福牌：挂在树上的一小块牌子，跟着树一起转、一起放大缩小；点一下展开成能读的大小
+const plaqueState = { expanded: false, from: 0, t0: -1e6, hit: null };
 
 function burstPoint(x, y, z, seed) {
   const b = burstState.render;
@@ -2749,6 +2751,128 @@ function createOverlay(canvas, options = {}) {
     context.globalAlpha = 1;
   }
 
+  // 祝福牌：钉在树身前侧的一个点，跟着镜头一起转向、缩放；树一散开它就跟着淡掉
+  function drawTreePlaque(time, camera) {
+    plaqueState.hit = null;
+    const appear = smooth(8.05, 9.35, time);
+    if (!recipient || appear <= .01) return;
+    const alive = 1 - clamp(burstState.render * 1.15, 0, 1);
+    const alpha = appear * alive;
+    if (alpha < .02) return;
+
+    const crown = .56;
+    const reach = TREE_RADIUS * Math.pow(1 - crown, TREE_TAPER) + .055;
+    const [cosYaw, sinYaw] = camera.orientation;
+    const spot = projectScenePoint(camera, reach * sinYaw, TREE_HEIGHT * crown, reach * cosYaw, 16 / 9, {});
+    const px = 800 * (1 + spot.x);
+    const py = 450 * (1 - spot.y);
+    const unit = Math.max(.05, spot.scale);
+
+    const open = plaqueState.expanded ? 1 : 0;
+    const e = mix(plaqueState.from, open, smooth(plaqueState.t0, plaqueState.t0 + .52, time));
+
+    const nameFont = mix(11, 22, e);
+    const msgFont = mix(9, 16.5, e);
+    const padTop = mix(6, 15, e);
+    const padX = mix(5, 15, e);
+    const lineH = msgFont * 1.5;
+
+    context.save();
+    context.globalAlpha = alpha;
+    context.translate(px, py);
+    context.scale(unit, unit);
+    context.rotate(Math.sin(time * 1.03) * .022);
+
+    const cardWfull = 310;
+    const maxTextW = cardWfull - padX * 2;
+    context.font = `${msgFont}px Georgia, "Songti SC", serif`;
+    const lines = [];
+    let line = '';
+    for (const ch of wishText) {
+      const test = line + ch;
+      if (context.measureText(test).width > maxTextW && line) { lines.push(line); line = ch; } else { line = test; }
+    }
+    if (line) lines.push(line);
+
+    const fullH = padTop * 2 + nameFont * 1.28 + msgFont * .62 + lines.length * lineH;
+    const w = mix(52, cardWfull, e);
+    const h = mix(66, fullH, e);
+    const radius = mix(7, 11, e);
+
+    // 挂绳 + 小孔
+    const stringLen = mix(9, 20, e);
+    context.strokeStyle = 'rgba(255,224,160,.66)';
+    context.lineWidth = Math.max(.55, .9 * unit);
+    context.beginPath();
+    context.moveTo(-w * .16, -h * .5);
+    context.lineTo(-w * .16, -h * .5 - stringLen);
+    context.moveTo(w * .16, -h * .5);
+    context.lineTo(w * .16, -h * .5 - stringLen);
+    context.stroke();
+
+    // 牌面
+    const grad = context.createLinearGradient(-w * .5, -h * .5, w * .5, h * .5);
+    grad.addColorStop(0, '#fffaf0');
+    grad.addColorStop(.54, '#fdf1d8');
+    grad.addColorStop(1, '#f6e6c4');
+    context.beginPath();
+    if (context.roundRect) context.roundRect(-w * .5, -h * .5, w, h, radius);
+    else context.rect(-w * .5, -h * .5, w, h);
+    context.fillStyle = grad;
+    context.shadowColor = 'rgba(0,0,0,.42)';
+    context.shadowBlur = mix(5, 16, e);
+    context.shadowOffsetY = mix(2, 7, e);
+    context.fill();
+    context.shadowColor = 'transparent';
+    context.shadowBlur = 0;
+    context.shadowOffsetY = 0;
+    context.strokeStyle = 'rgba(201,169,78,.92)';
+    context.lineWidth = Math.max(.5, .8);
+    context.stroke();
+    {
+      const inset = mix(3, 4.5, e);
+      context.beginPath();
+      if (context.roundRect) context.roundRect(-w * .5 + inset, -h * .5 + inset, w - inset * 2, h - inset * 2, Math.max(2, radius - inset));
+      else context.rect(-w * .5 + inset, -h * .5 + inset, w - inset * 2, h - inset * 2);
+      context.strokeStyle = 'rgba(201,169,78,.32)';
+      context.stroke();
+    }
+
+    // 小牌子时只有一颗小心，放大后才写字
+    if (e < .999) {
+      context.globalAlpha = alpha * (1 - e);
+      const heart = mix(13, 9, e);
+      context.fillStyle = '#c8484f';
+      context.beginPath();
+      context.moveTo(0, heart * .78);
+      context.bezierCurveTo(-heart * 1.05, heart * .05, -heart * .62, -heart * .95, 0, -heart * .30);
+      context.bezierCurveTo(heart * .62, -heart * .95, heart * 1.05, heart * .05, 0, heart * .78);
+      context.fill();
+      context.globalAlpha = alpha;
+    }
+    if (e > .03) {
+      context.globalAlpha = alpha * clamp((e - .03) / .5, 0, 1);
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillStyle = '#8a6524';
+      context.font = `${nameFont}px Georgia, "Songti SC", serif`;
+      const nameY = -h * .5 + padTop + nameFont * .72;
+      context.fillText('致 · ' + recipient, 0, nameY);
+      context.fillStyle = '#4a3a20';
+      context.font = `${msgFont}px Georgia, "Songti SC", serif`;
+      const msgY = nameY + nameFont * .55 + msgFont * .55;
+      lines.forEach((text, index) => {
+        context.fillText(text, 0, msgY + lineH * (index + 0.5));
+      });
+      context.globalAlpha = alpha;
+    }
+    context.restore();
+
+    if (alpha > .48) {
+      plaqueState.hit = { x: px, y: py, w: w * unit * 1.25, h: (h + stringLen) * unit * 1.2, alpha };
+    }
+  }
+
   return function draw(time, camera, opening) {
     if (!context) return;
     const scaleX = canvas.width / width;
@@ -2757,6 +2881,7 @@ function createOverlay(canvas, options = {}) {
     context.clearRect(0, 0, width, height);
     drawBaubles(context, time, camera);
     drawDecor(context, time, camera);
+    drawTreePlaque(time, camera);
     drawSnow(time);
     drawStar(context, time, opening.star, camera);
     drawGreeting(context, time, scaleY, { start: titleAt, duration: 1.50, baseline: titleY, width: 550 });
@@ -2911,6 +3036,9 @@ window.__tree = {
   idle: idleState,
   replay(startTime = 0) {
     elapsed = Math.max(0, startTime);
+    plaqueState.expanded = false;
+    plaqueState.from = 0;
+    plaqueState.t0 = -1e6;
     lastStamp = undefined;
     frozen = false;
     paint(elapsed);
@@ -3017,6 +3145,16 @@ if (qa === null) {
         + 'opacity:0;transition:opacity 1.6s ease;pointer-events:none;';
       stage.appendChild(wish);
       requestAnimationFrame(() => { wish.style.opacity = '.9'; });
+      // 牌子默认只有挂饰那么大，给一句提示：点一下就展开
+      const tipLine = document.createElement('div');
+      tipLine.textContent = '轻点树上的小牌子，看写给你的话';
+      tipLine.style.cssText = 'position:absolute;left:0;right:0;top:15%;z-index:12;text-align:center;'
+        + 'font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:clamp(9px,1.05cqw,12px);'
+        + 'letter-spacing:.16em;color:rgba(226,235,247,.52);pointer-events:none;'
+        + 'opacity:0;transition:opacity 1.6s ease 1.2s;';
+      stage.appendChild(tipLine);
+      requestAnimationFrame(() => { tipLine.style.opacity = '1'; });
+      setTimeout(() => { tipLine.style.opacity = '0'; }, 14000);
     }
   };
   gate.addEventListener('pointerdown', started);
@@ -3428,12 +3566,35 @@ window.__gesture = { start, state: () => ({ running, yaw, pitch, zoom, modeText 
 ensureLoop();
 window.__gsim = (lm) => { lastHand = analyze(lm); lastSeen = performance.now(); V.weight = 1; ensureLoop(); };
 window.__gclear = () => { lastHand = null; lastSeen = -1e9; };
+
+// 点树上的小牌子 → 展开成能读的大小；再点一下收回
+function togglePlaque() {
+  plaqueState.from = plaqueState.expanded ? 1 : 0;
+  plaqueState.expanded = !plaqueState.expanded;
+  plaqueState.t0 = elapsed;
+  paint(elapsed);
+}
+window.__plaque = plaqueState;
+window.__togglePlaque = togglePlaque;
+let pressAt = null;
+stage.addEventListener('pointerdown', (event) => { pressAt = { x: event.clientX, y: event.clientY }; }, { passive: true });
+stage.addEventListener('click', (event) => {
+  if (pressAt && Math.hypot(event.clientX - pressAt.x, event.clientY - pressAt.y) > 9) return;
+  if (!plaqueState.hit || elapsed < 8.2) return;
+  const box = canvas.getBoundingClientRect();
+  if (!box.width || !box.height) return;
+  const dx = (event.clientX - box.left) / box.width * 1600;
+  const dy = (event.clientY - box.top) / box.height * 900;
+  const hit = plaqueState.hit;
+  if (Math.abs(dx - hit.x) > hit.w / 2 || Math.abs(dy - hit.y) > hit.h / 2) return;
+  togglePlaque();
+});
 window.__dbg = () => ({ hl: lastHand ? 1 : 0, age: Math.round(performance.now() - lastSeen), yaw: +yaw.toFixed(3), vel: +yawVel.toFixed(3), zoom: +zoom.toFixed(3), mode: modeText, loopStarted });
 </script>
 
 <!-- ===== 祝福牌 + 写祝福 ===== -->
 <style>
-  #plaque { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) rotate(-.7deg); z-index: 14;
+  #plaque { display: none; position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) rotate(-.7deg); z-index: 14;
             width: min(26%, 148px); pointer-events: none; opacity: 0; transition: opacity 1.1s ease; }
   #plaque.on { opacity: 1; }
   #plaque .strings { position: absolute; left: 0; right: 0; top: -22px; height: 22px; }
@@ -3686,7 +3847,15 @@ window.__dbg = () => ({ hl: lastHand ? 1 : 0, age: Math.round(performance.now() 
     try {
       // 导出时按“树已完全长好”的那一帧来画，避免刚进来就点保存只存到一颗星
       const shotTime = Math.max(elapsed, 10.6);
+      // 牌子在树上，导出时展开成能读的大小，同时保证是画好的最终形态
+      const restore = { expanded: plaqueState.expanded, from: plaqueState.from, t0: plaqueState.t0 };
+      plaqueState.expanded = true;
+      plaqueState.from = 1;
+      plaqueState.t0 = -1e6;
       paint(shotTime);
+      plaqueState.expanded = restore.expanded;
+      plaqueState.from = restore.from;
+      plaqueState.t0 = restore.t0;
       const w = canvas.width;
       const h = canvas.height;
       const out = document.createElement('canvas');
@@ -3701,7 +3870,6 @@ window.__dbg = () => ({ hl: lastHand ? 1 : 0, age: Math.round(performance.now() 
       ctx.drawImage(canvas, 0, 0, w, h);
       ctx.globalCompositeOperation = 'source-over';
       ctx.drawImage(accents, 0, 0, w, h);
-      drawPlaque(ctx, w, h);
       const link = document.createElement('a');
       link.download = `圣诞树-致${recipient || '朋友'}.png`;
       link.href = out.toDataURL('image/png');

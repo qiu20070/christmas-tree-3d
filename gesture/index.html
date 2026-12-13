@@ -834,7 +834,7 @@ function createTarget(gl, width, height) {
 }
 
 function createWebGLScene(canvas, particles, rings) {
-  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false });
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
   if (!gl) return null;
 
   const common = ['uTime', 'uRotation', 'uAspect', 'uPixels', 'uViewOrientation', 'uViewFrame', 'uDust', 'uSilver', 'uWhite', 'uGlow'];
@@ -2770,8 +2770,8 @@ let canvas = document.querySelector('#scene');
 const qa = new URLSearchParams(location.search).get('qa');
 // 专属祝福：网址后面加 ?to=名字 就能让收件人看到自己的名字，?msg= 可以换祝福语
 const urlQuery = new URLSearchParams(location.search);
-const recipient = (urlQuery.get('to') || '').trim().slice(0, 12);
-const wishText = (urlQuery.get('msg') || '愿这一树的灯，照亮你整个冬天').trim().slice(0, 40);
+let recipient = (urlQuery.get('to') || '').trim().slice(0, 12);
+let wishText = (urlQuery.get('msg') || '愿这一树的灯，照亮你整个冬天').trim().slice(0, 40);
 if (recipient) document.title = `Merry Christmas · 致 ${recipient}`;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const particles = makeTree(SETTINGS.treeParticles, SETTINGS.lowerCanopyParticles, SETTINGS.upperCanopyParticles);
@@ -3006,6 +3006,7 @@ if (qa === null) {
     window.removeEventListener('keydown', started);
     resume();
     if (bgm) bgm.play().catch(() => {});
+    if (window.__revealPlaque) window.__revealPlaque();
     if (recipient) {
       // 开场散去后，把专属祝福轻轻挂在画面顶部，一直陪着这棵树
       const wish = document.createElement('div');
@@ -3428,6 +3429,291 @@ ensureLoop();
 window.__gsim = (lm) => { lastHand = analyze(lm); lastSeen = performance.now(); V.weight = 1; ensureLoop(); };
 window.__gclear = () => { lastHand = null; lastSeen = -1e9; };
 window.__dbg = () => ({ hl: lastHand ? 1 : 0, age: Math.round(performance.now() - lastSeen), yaw: +yaw.toFixed(3), vel: +yawVel.toFixed(3), zoom: +zoom.toFixed(3), mode: modeText, loopStarted });
+</script>
+
+<!-- ===== 祝福牌 + 写祝福 ===== -->
+<style>
+  #plaque { position: absolute; left: 50%; top: 47.5%; transform: translate(-50%, -50%) rotate(-.7deg); z-index: 14;
+            width: min(58%, 300px); pointer-events: none; opacity: 0; transition: opacity 1.1s ease; }
+  #plaque.on { opacity: 1; }
+  #plaque .strings { position: absolute; left: 0; right: 0; top: -36px; height: 36px; }
+  #plaque .strings i { position: absolute; top: 0; width: 1px; height: 36px;
+                       background: linear-gradient(rgba(255,224,160,.04), rgba(255,224,160,.72)); }
+  #plaque .strings i:nth-child(1) { left: 24%; }
+  #plaque .strings i:nth-child(2) { right: 24%; }
+  #plaque .card { position: relative; padding: 13px 16px 14px; border-radius: 12px; text-align: center;
+                  background: linear-gradient(160deg, #fffaf0 0%, #fdf1d8 54%, #f6e6c4 100%);
+                  border: 1px solid rgba(201,169,78,.9);
+                  box-shadow: 0 16px 38px rgba(0,0,0,.46), 0 0 22px rgba(255,206,130,.16); }
+  #plaque .card::after { content: ''; position: absolute; inset: 5px; border: 1px solid rgba(201,169,78,.36);
+                         border-radius: 8px; pointer-events: none; }
+  #plaque .to { font-family: Georgia, "Songti SC", serif; font-size: clamp(13px, 1.75cqw, 20px);
+                letter-spacing: .18em; color: #8a6524; }
+  #plaque .msg { margin-top: 7px; font-family: Georgia, "Songti SC", serif;
+                 font-size: clamp(11px, 1.34cqw, 16px); line-height: 1.6; color: #4a3a20; letter-spacing: .05em; }
+
+  #writeBtn { position: absolute; left: 14px; top: 14px; z-index: 26; pointer-events: auto; cursor: pointer;
+              font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+              font-size: 12px; letter-spacing: .08em; color: #f6e7c6; padding: 7px 14px; border-radius: 999px;
+              border: 1px solid rgba(214,178,104,.5); background: rgba(12,20,34,.62); backdrop-filter: blur(6px);
+              transition: background .25s ease, transform .25s ease; }
+  #writeBtn:hover { background: rgba(32,44,64,.8); transform: translateY(-1px); }
+
+  #writer { position: absolute; inset: 0; z-index: 40; display: none; place-items: center;
+            background: rgba(3,8,16,.72); backdrop-filter: blur(7px);
+            font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #writer.on { display: grid; }
+  #writer .panel { width: min(92%, 440px); padding: 22px 22px 18px; border-radius: 16px;
+                   background: linear-gradient(170deg, rgba(22,32,48,.96), rgba(10,16,28,.98));
+                   border: 1px solid rgba(214,178,104,.34); box-shadow: 0 26px 70px rgba(0,0,0,.6);
+                   color: #e8eef8; }
+  #writer .ttl { font-family: Georgia, "Songti SC", serif; font-size: 20px; letter-spacing: .12em; color: #ffe9bd; }
+  #writer .sub { margin-top: 6px; font-size: 12px; line-height: 1.6; color: rgba(190,208,228,.62); }
+  #writer label { display: block; margin-top: 14px; font-size: 12px; letter-spacing: .08em; color: rgba(206,222,240,.8); }
+  #writer input, #writer textarea { width: 100%; margin-top: 6px; box-sizing: border-box; padding: 9px 11px;
+                   border-radius: 9px; border: 1px solid rgba(150,190,240,.24); background: rgba(6,12,22,.85);
+                   color: #f2f6fc; font-size: 14px; line-height: 1.55; font-family: inherit; outline: none; resize: none; }
+  #writer input:focus, #writer textarea:focus { border-color: rgba(214,178,104,.7); }
+  #writer .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  #writer button { pointer-events: auto; cursor: pointer; font-size: 12.5px; letter-spacing: .06em;
+                   padding: 8px 15px; border-radius: 999px; border: 1px solid rgba(150,190,240,.28);
+                   background: rgba(20,32,50,.9); color: #d6e6fa; transition: background .2s ease; }
+  #writer button:hover { background: rgba(38,56,82,.95); }
+  #writer button.primary { border-color: rgba(226,186,104,.75); background: rgba(214,178,104,.2); color: #ffe9bd; }
+  #writer button.primary:hover { background: rgba(214,178,104,.32); }
+  #writer .tip { margin-top: 12px; font-size: 11.5px; line-height: 1.6; color: rgba(178,198,220,.6); min-height: 1.6em; }
+</style>
+
+<div id="plaque" aria-hidden="true">
+  <div class="strings"><i></i><i></i></div>
+  <div class="card">
+    <div class="to"></div>
+    <div class="msg"></div>
+  </div>
+</div>
+
+<button id="writeBtn" type="button">✎ 写一句祝福</button>
+
+<div id="writer">
+  <div class="panel">
+    <div class="ttl">把祝福挂到树上</div>
+    <div class="sub">写好后会变成一块吊在树中间的小牌子，可以复制链接发给朋友，也可以存成图片发给他。</div>
+    <label for="wTo">写给谁</label>
+    <input id="wTo" maxlength="12" placeholder="朋友的名字或昵称">
+    <label for="wMsg">祝福语</label>
+    <textarea id="wMsg" maxlength="40" rows="2" placeholder="愿这一树的灯，照亮你整个冬天"></textarea>
+    <div class="row">
+      <button id="wHang" class="primary" type="button">挂上去</button>
+      <button id="wLink" type="button">复制分享链接</button>
+      <button id="wSave" type="button">保存图片</button>
+      <button id="wClose" type="button">关闭</button>
+    </div>
+    <div class="tip" id="wTip">收到链接的人只能看，改不了内容。</div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const plaque = document.getElementById('plaque');
+  const toEl = plaque.querySelector('.to');
+  const msgEl = plaque.querySelector('.msg');
+  const writeBtn = document.getElementById('writeBtn');
+  const writer = document.getElementById('writer');
+  const wTo = document.getElementById('wTo');
+  const wMsg = document.getElementById('wMsg');
+  const tip = document.getElementById('wTip');
+  const forceWrite = new URLSearchParams(location.search).get('write') === '1';
+  let authored = false; // 这一页自己挂过祝福，就保留入口，方便回来复制链接或存图
+  let revealed = false; // 开场遮罩还在时先不亮牌子，免得挡住标题
+
+  function render() {
+    if (!recipient || !revealed) { plaque.classList.remove('on'); return; }
+    toEl.textContent = '致 · ' + recipient;
+    msgEl.textContent = wishText;
+    plaque.classList.add('on');
+  }
+  render();
+  window.__revealPlaque = () => { revealed = true; render(); };
+
+  function syncBtn() {
+    const canWrite = authored || !recipient || forceWrite;
+    writeBtn.style.display = canWrite ? '' : 'none';
+  }
+  syncBtn();
+
+  function openWriter() {
+    wTo.value = recipient || '';
+    wMsg.value = recipient ? wishText : '';
+    tip.textContent = authored ? '已挂好 · 可以复制链接或保存图片发给朋友' : '收到链接的人只能看，改不了内容。';
+    writer.classList.add('on');
+  }
+  function closeWriter() { writer.classList.remove('on'); }
+
+  writeBtn.addEventListener('click', openWriter);
+  document.getElementById('wClose').addEventListener('click', closeWriter);
+  writer.addEventListener('pointerdown', (event) => { if (event.target === writer) closeWriter(); });
+
+  function shareUrl() {
+    const url = new URL(location.href);
+    url.search = '';
+    url.searchParams.set('to', recipient);
+    url.searchParams.set('msg', wishText);
+    return url.toString();
+  }
+
+  document.getElementById('wHang').addEventListener('click', () => {
+    const name = (wTo.value || '').trim().slice(0, 12);
+    const msg = (wMsg.value || '').trim().slice(0, 40) || '愿这一树的灯，照亮你整个冬天';
+    if (!name) { tip.textContent = '先写一下朋友的名字吧。'; wTo.focus(); return; }
+    recipient = name;
+    wishText = msg;
+    render();
+    syncBtn();
+    document.title = `Merry Christmas · 致 ${name}`;
+    const url = new URL(location.href);
+    url.searchParams.set('to', name);
+    url.searchParams.set('msg', msg);
+    url.searchParams.delete('write');
+    history.replaceState(null, '', url);
+    authored = true;
+    revealed = true;
+    render();
+    syncBtn();
+    writer.classList.remove('on');
+    tip.textContent = '挂好了 · 点「复制分享链接」或「保存图片」发给朋友';
+  });
+
+  document.getElementById('wLink').addEventListener('click', async () => {
+    if (!recipient) { tip.textContent = '先点「挂上去」，才有专属链接。'; return; }
+    const link = shareUrl();
+    try {
+      await navigator.clipboard.writeText(link);
+      tip.textContent = '链接已复制（收到的人只能看）· ' + link;
+    } catch (error) {
+      tip.textContent = '复制失败，长按选中这个链接：' + link;
+    }
+  });
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  // 把牌子画进导出的图片里（和页面上那块保持同一个位置、同一个样子）
+  function drawPlaque(ctx, w, h) {
+    if (!recipient) return;
+    const cssW = Math.max(1, stage.clientWidth);
+    const k = w / cssW;
+    const cardW = Math.min(cssW * 0.58, 300) * k;
+    const padX = 16 * k;
+    const padTop = 13 * k;
+    const nameFont = Math.max(12, Math.min(20, cssW * 0.0175)) * k;
+    const msgFont = Math.max(11, Math.min(16, cssW * 0.0134)) * k;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `${nameFont}px Georgia, "Songti SC", serif`;
+    const nameH = nameFont * 1.5;
+    ctx.font = `${msgFont}px Georgia, "Songti SC", serif`;
+    const maxTextW = cardW - padX * 2;
+    const lines = [];
+    let line = '';
+    for (const ch of wishText) {
+      const test = line + ch;
+      if (ctx.measureText(test).width > maxTextW && line) { lines.push(line); line = ch; } else { line = test; }
+    }
+    if (line) lines.push(line);
+    const lineH = msgFont * 1.62;
+    const msgH = lines.length * lineH;
+    const cardH = padTop + nameH + 7 * k + msgH + 14 * k;
+    const cx = w / 2;
+    const cy = h * 0.475;
+    const x = cx - cardW / 2;
+    const y = cy - cardH / 2;
+
+    // 吊绳
+    ctx.strokeStyle = 'rgba(255,224,160,.7)';
+    ctx.lineWidth = Math.max(1, 1 * k);
+    const stringTop = y - 36 * k;
+    for (const sx of [x + cardW * 0.24, x + cardW * 0.76]) {
+      ctx.beginPath();
+      ctx.moveTo(sx, stringTop);
+      ctx.lineTo(sx, y);
+      ctx.stroke();
+    }
+
+    // 卡片
+    const grad = ctx.createLinearGradient(x, y, x + cardW, y + cardH);
+    grad.addColorStop(0, '#fffaf0');
+    grad.addColorStop(.54, '#fdf1d8');
+    grad.addColorStop(1, '#f6e6c4');
+    roundRect(ctx, x, y, cardW, cardH, 12 * k);
+    ctx.fillStyle = grad;
+    ctx.shadowColor = 'rgba(0,0,0,.45)';
+    ctx.shadowBlur = 26 * k;
+    ctx.shadowOffsetY = 14 * k;
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.strokeStyle = 'rgba(201,169,78,.95)';
+    ctx.lineWidth = Math.max(1, 1 * k);
+    ctx.stroke();
+    roundRect(ctx, x + 5 * k, y + 5 * k, cardW - 10 * k, cardH - 10 * k, 8 * k);
+    ctx.strokeStyle = 'rgba(201,169,78,.36)';
+    ctx.stroke();
+
+    // 文字
+    ctx.fillStyle = '#8a6524';
+    ctx.font = `${nameFont}px Georgia, "Songti SC", serif`;
+    ctx.fillText('致 · ' + recipient, cx, y + padTop + nameH / 2);
+    ctx.fillStyle = '#4a3a20';
+    ctx.font = `${msgFont}px Georgia, "Songti SC", serif`;
+    lines.forEach((text, index) => {
+      ctx.fillText(text, cx, y + padTop + nameH + 7 * k + lineH * (index + 0.5));
+    });
+  }
+
+  document.getElementById('wSave').addEventListener('click', () => {
+    try {
+      // 导出时按“树已完全长好”的那一帧来画，避免刚进来就点保存只存到一颗星
+      const shotTime = Math.max(elapsed, 10.6);
+      paint(shotTime);
+      const w = canvas.width;
+      const h = canvas.height;
+      const out = document.createElement('canvas');
+      out.width = w;
+      out.height = h;
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#050b14';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(arctic, 0, 0, w, h);
+      // 页面上 #scene 是 mix-blend-mode: screen，导出时手动做一次同样的滤色叠加
+      ctx.globalCompositeOperation = 'screen';
+      ctx.drawImage(canvas, 0, 0, w, h);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(accents, 0, 0, w, h);
+      drawPlaque(ctx, w, h);
+      const link = document.createElement('a');
+      link.download = `圣诞树-致${recipient || '朋友'}.png`;
+      link.href = out.toDataURL('image/png');
+      link.click();
+      tip.textContent = '图片已保存到下载文件夹，可以直接发微信。';
+    } catch (error) {
+      tip.textContent = '保存失败：' + ((error && error.message) || error);
+    }
+  });
+
+  if (forceWrite) openWriter();
+})();
 </script>
 
 </body>

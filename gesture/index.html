@@ -2987,7 +2987,7 @@ if (qa === null) {
     <div class="state" id="gh-state">手势未开启 · 点一下画面</div>
   </div>
   <div class="hint">张开手掌：聚合 · 握拳：炸开 · 食指指左/指右：转向 · 前后推拉远近 · 食指竖直且手居中：回正</div>
-  <div class="note">画面不上传，只在本机内存里识别手 · 预览默认只画手部骨架</div>
+  <div class="note">画面不上传，只在本机内存里识别手 · 预览默认只画手部骨架 · 首次开启需下载约 17MB 引擎</div>
   <button class="btn" id="gh-peek" type="button">按住看画面</button>
   <button class="btn" id="gh-retry" type="button">开启手势</button>
 </div>
@@ -3070,12 +3070,56 @@ async function buildLandmarker() {
 
 function show() { HUD.classList.add('on'); }
 
+// 首次要点下载约 17MB（引擎 wasm 8.3MB + 手部模型 7.5MB），
+// 这里自己带进度把文件先拉一遍：既能显示进度，也让后面的 MediaPipe 直接命中缓存。
+const ASSET_URLS = [
+  './vendor/mediapipe/vision_bundle.mjs',
+  './vendor/mediapipe/wasm/vision_wasm_internal.js',
+  './vendor/mediapipe/wasm/vision_wasm_internal.wasm',
+  './vendor/models/hand_landmarker.task',
+];
+const EXPECTED_BYTES = 17.0 * 1024 * 1024;
+const assetProgress = { got: 0 };
+let warmPromise = null;
+let warmTimer = 0;
+
+async function warm(url) {
+  try {
+    const res = await fetch(url, { cache: 'force-cache' });
+    if (!res.ok) return;
+    if (!res.body) { const buf = await res.arrayBuffer(); assetProgress.got += buf.byteLength; return; }
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      assetProgress.got += value.length;
+    }
+  } catch (error) { /* 预热失败不算错，MediaPipe 自己还会再请求一次 */ }
+}
+
+function warmAssets() {
+  if (warmPromise) return warmPromise;
+  const startedAt = performance.now();
+  const ui = setInterval(() => {
+    if (landmarker) { clearInterval(ui); return; }
+    const sec = Math.round((performance.now() - startedAt) / 1000);
+    if (!assetProgress.got) { stateEl.textContent = '准备下载手势引擎… ' + sec + 's'; return; }
+    const pct = Math.min(99, Math.round(assetProgress.got / EXPECTED_BYTES * 100));
+    const mb = (assetProgress.got / 1048576).toFixed(1);
+    stateEl.textContent = '下载手势引擎 ' + pct + '% · ' + mb + 'MB · ' + sec + 's';
+  }, 250);
+  warmTimer = ui;
+  warmPromise = Promise.all(ASSET_URLS.map(warm)).then(() => { clearInterval(ui); });
+  return warmPromise;
+}
+
 async function start() {
   if (running || starting) return;
   starting = true;
   show();
   V.weight = 1;
   stateEl.textContent = '正在开启摄像头…';
+  const warm = warmAssets();   // 摄像头和下载并行，别干等
   try {
     if (!stream) {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -3085,7 +3129,8 @@ async function start() {
       await video.play();
     }
     if (!landmarker) {
-      stateEl.textContent = '加载手势模型…';
+      await warm;
+      stateEl.textContent = '初始化手势引擎…';
       landmarker = await buildLandmarker();
     }
     running = true;
@@ -3096,6 +3141,7 @@ async function start() {
     starting = false;
     running = false;
     V.weight = 0;
+    if (warmTimer) { clearInterval(warmTimer); warmTimer = 0; }
     const name = error && error.name ? error.name : '';
     stateEl.textContent = name === 'NotAllowedError' ? '摄像头被拒绝 · 点右上角重试'
       : name === 'NotFoundError' ? '未找到摄像头'

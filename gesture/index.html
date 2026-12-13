@@ -2970,19 +2970,10 @@ if (qa === null) {
   if (bgm) bgm.volume = 0.6;
 
   const gate = document.createElement('div');
-  gate.style.cssText = 'position:absolute;inset:0;z-index:20;display:grid;place-items:center;cursor:pointer;text-align:center;background:radial-gradient(circle at 50% 46%,rgba(10,22,40,.30),rgba(2,6,14,.74));transition:opacity .9s ease;';
-  const inner = document.createElement('div');
-  inner.style.cssText = 'color:#eaf3fc;font-family:Georgia,"Times New Roman",serif;text-shadow:0 2px 22px rgba(120,180,240,.5);padding:1em;';
-  const title = document.createElement('div');
-  title.textContent = 'Merry Christmas';
-  title.style.cssText = 'font-size:clamp(30px,5cqw,68px);letter-spacing:.03em;line-height:1.25;';
-  const sub = document.createElement('div');
-  sub.textContent = '\u266a  \u70b9\u51fb\u5f00\u542f\u5723\u8bde\u60ca\u559c  \u266a';
-  sub.style.cssText = 'margin-top:.9em;font-family:system-ui,-apple-system,sans-serif;font-size:clamp(12px,1.5cqw,19px);font-weight:500;letter-spacing:.18em;opacity:.86;';
-  inner.appendChild(title);
+  // 开场只留一层很淡的压暗，没有任何字，点一下直接开始
+  gate.style.cssText = 'position:absolute;inset:0;z-index:20;cursor:pointer;'
+    + 'background:radial-gradient(circle at 50% 46%,rgba(10,22,40,.10),rgba(2,6,14,.34));transition:opacity .9s ease;';
 
-  inner.appendChild(sub);
-  gate.appendChild(inner);
   stage.appendChild(gate);
 
   const started = () => {

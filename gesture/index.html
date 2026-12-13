@@ -3244,7 +3244,7 @@ function control(dt) {
   V.yaw = yaw;
   V.pitch = pitch;
   V.zoom = zoom;
-  if (running) stateEl.textContent = modeText;
+  if (running && stateEl.textContent !== modeText) stateEl.textContent = modeText;
 }
 
 function drawPreview() {
@@ -3293,13 +3293,33 @@ function drawPreview() {
 let loopStarted = false;
 function ensureLoop() { if (!loopStarted) { loopStarted = true; requestAnimationFrame(loop); } }
 
+// 识别专用的小画布：只把摄像头画面缩到 256 宽再送进模型，
+// 比直接喂 640×480 快约 4 倍，主线程不再被识别卡住，画面就顺了。
+const detCanvas = document.createElement('canvas');
+const detCtx = detCanvas.getContext('2d', { alpha: false });
+let detectMs = 0;
+let detectInterval = 70; // 毫秒：约 14 次/秒，够跟手又省性能
+
 function loop(stamp) {
   const dt = lastStamp ? Math.min(0.06, Math.max(0, (stamp - lastStamp) / 1000)) : 0.016;
   lastStamp = stamp;
-  if (landmarker && video.readyState >= 2 && stamp - lastDetect > 32) {
+  if (landmarker && video.readyState >= 2 && stamp - lastDetect > detectInterval) {
     lastDetect = stamp;
     try {
-      const result = landmarker.detectForVideo(video, stamp);
+      const vw = video.videoWidth || 640;
+      const vh = video.videoHeight || 480;
+      const dw = 256;
+      const dh = Math.max(1, Math.round(dw * vh / vw));
+      if (detCanvas.width !== dw || detCanvas.height !== dh) {
+        detCanvas.width = dw;
+        detCanvas.height = dh;
+      }
+      detCtx.drawImage(video, 0, 0, dw, dh);
+      const t0 = performance.now();
+      const result = landmarker.detectForVideo(detCanvas, stamp);
+      detectMs = detectMs * 0.75 + (performance.now() - t0) * 0.25;
+      // 识别慢就自动降频，把时间让给画面
+      detectInterval = detectMs > 28 ? 120 : detectMs > 17 ? 90 : 65;
       const lm = result && result.landmarks && result.landmarks[0];
       if (lm) { lastHand = analyze(lm); lastSeen = performance.now(); }
     } catch (error) { /* 跳帧 */ }

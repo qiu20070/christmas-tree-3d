@@ -3081,18 +3081,21 @@ async function buildLandmarker() {
     minHandPresenceConfidence: 0.5,
     minTrackingConfidence: 0.45,
   });
-  // 有些显卡/浏览器在 GPU 委托上会直接卡死（既不报错也不返回），所以给 6 秒上限，
-  // 超时就换 CPU 跑；CPU 只是每帧慢一点，功能完全一样。
-  const gpu = HandLandmarker.createFromOptions(fileset, options('GPU'));
-  let chosen = null;
-  try {
-    chosen = await withTimeout(gpu, 6000, 'gpu');
-  } catch (error) {
-    stateEl.textContent = '显卡初始化太慢，改用 CPU 模式…';
-    chosen = await withTimeout(HandLandmarker.createFromOptions(fileset, options('CPU')), 25000, 'cpu');
+  // 默认走 CPU：不同显卡/浏览器在 GPU 委托上有几率卡住不返回（实测有等十几秒的），
+  // CPU 模式建立只要 2~3 秒、识别也够快，先保证“点了就能用”。
+  // 想赌显卡更快可以在网址后面加 ?gpu=1，它会先试 GPU，超时就退回 CPU。
+  const wantGPU = /[?&]gpu=1/.test(location.search);
+  if (wantGPU) {
+    const gpu = HandLandmarker.createFromOptions(fileset, options('GPU'));
+    try {
+      const chosen = await withTimeout(gpu, 9000, 'gpu');
+      return chosen;
+    } catch (error) {
+      stateEl.textContent = '显卡初始化超时，改用 CPU 模式…';
+      gpu.then((late) => { try { late.close(); } catch (error) { /* ignore */ } }).catch(() => {});
+    }
   }
-  gpu.then((late) => { if (late !== chosen) { try { late.close(); } catch (error) { /* ignore */ } } }).catch(() => {});
-  return chosen;
+  return withTimeout(HandLandmarker.createFromOptions(fileset, options('CPU')), 30000, 'cpu');
 }
 
 function show() { HUD.classList.add('on'); }
@@ -3161,6 +3164,7 @@ async function start() {
       landmarker = await buildLandmarker();
     }
     running = true;
+    lastSeen = performance.now(); // 待机呼吸的 8 秒从这里开始算
     starting = false;
     stateEl.textContent = '抬起手 · 对着镜头';
     ensureLoop();

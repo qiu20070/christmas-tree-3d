@@ -59,7 +59,7 @@ const SETTINGS = Object.freeze({
       max-width: 340px;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 1.6s ease;
+      transition: opacity 1.5s ease;
       color: #e8f1fb;
       font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", "Songti SC", serif;
       text-shadow: 0 0 16px rgba(150, 200, 255, .45), 0 0 40px rgba(90, 150, 220, .28);
@@ -3050,9 +3050,9 @@ function playBgmOnce() {
     window.removeEventListener('keydown', started);
     resume();
     playBgmOnce();
-    // 祝福语等树长起来一半再淡入，别抢开场的戏
+    // 跟圣诞树底下那行手写字母同一时刻出现（8.05s 起手，1.5s 写完）
     const wish = document.getElementById('wish');
-    if (wish) setTimeout(() => wish.classList.add('on'), 2600);
+    if (wish) setTimeout(() => wish.classList.add('on'), 8050);
   };
   gate.addEventListener('pointerdown', started);
   window.addEventListener('keydown', started);

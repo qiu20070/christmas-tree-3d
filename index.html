@@ -58,12 +58,13 @@ const SETTINGS = Object.freeze({
       width: 23.5%;
       max-width: 340px;
       pointer-events: none;
-      opacity: 0;
+      opacity: 1;
       will-change: opacity;
       color: #e8f1fb;
       font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", "Songti SC", serif;
       text-shadow: 0 0 16px rgba(150, 200, 255, .45), 0 0 40px rgba(90, 150, 220, .28);
     }
+    .wish > p { opacity: 0; }
     .wish.on { opacity: 1; }
     .wish .en {
       font-family: "Great Vibes", "Snell Roundhand", "Segoe Script", "Brush Script MT", "Apple Chancery", cursive;
@@ -140,11 +141,11 @@ const SETTINGS = Object.freeze({
     <div class="wish" id="wish">
       <p class="en">Merry Christmas</p>
       <p class="to">TO: 亲爱的你</p>
-      <p class="body">圣诞快乐！
-但愿这个冬天，爱与好运同在，
-在无法预料的未来里，
-我们平安就好。
-祝眉目舒展，顺问冬安。</p>
+      <p class="body">圣诞快乐！</p>
+      <p class="body">但愿这个冬天，爱与好运同在，</p>
+      <p class="body">在无法预料的未来里，</p>
+      <p class="body">我们平安就好。</p>
+      <p class="body">祝眉目舒展，顺问冬安。</p>
     </div>
     <div class="winter-code" aria-hidden="true">
   <div class="winter-code-scroll">
@@ -2930,11 +2931,19 @@ function adaptQuality() {
 
 // 右侧祝福语的淡入跟底部手写字母共用同一个动画时钟（SETTINGS.phases.title）
 const wishEl = document.getElementById('wish');
+const wishLines = wishEl ? Array.from(wishEl.children) : [];
+const WISH_START = SETTINGS.phases.title;   // 8.05s，与底部手写字母同一时刻起笔
+const WISH_SPAN = 1.5;                      // 与底部字母写完的 1.5s 对齐
+const WISH_LINE_DUR = 0.5;
+const WISH_STEP = wishLines.length > 1 ? (WISH_SPAN - WISH_LINE_DUR) / (wishLines.length - 1) : 0;
 function syncWish() {
-  if (!wishEl) return;
-  const p = Math.min(1, Math.max(0, (elapsed - SETTINGS.phases.title) / 1.5));
-  const v = p.toFixed(3);
-  if (wishEl.dataset.o !== v) { wishEl.dataset.o = v; wishEl.style.opacity = v; }
+  for (let i = 0; i < wishLines.length; i++) {
+    const from = WISH_START + i * WISH_STEP;
+    const p = Math.min(1, Math.max(0, (elapsed - from) / WISH_LINE_DUR));
+    const v = (p * p * (3 - 2 * p)).toFixed(3);
+    const el = wishLines[i];
+    if (el.dataset.o !== v) { el.dataset.o = v; el.style.opacity = v; }
+  }
 }
 
 function frame(stamp) {

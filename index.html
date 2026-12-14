@@ -8,6 +8,7 @@
   <title>Merry Christmas</title>
 <link rel="preconnect" href="https://fastly.jsdelivr.net" crossorigin>
 <link rel="dns-prefetch" href="https://fastly.jsdelivr.net">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Great+Vibes&display=swap">
   <script>
 // Main controls. Color channels run from 0 to 1; animation cues are in seconds.
 const SETTINGS = Object.freeze({
@@ -48,6 +49,51 @@ const SETTINGS = Object.freeze({
     #arctic { z-index: 0; }
     #scene { z-index: 1; mix-blend-mode: screen; }
     #accents { z-index: 3; pointer-events: none; }
+    /* 右侧祝福语：银色手写体，跟树同一套冷色调 */
+    .wish {
+      position: absolute;
+      z-index: 4;
+      right: 7%;
+      top: 50%;
+      transform: translateY(-46%);
+      width: 33%;
+      max-width: 430px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 1.6s ease;
+      color: #e8f1fb;
+      font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", "Songti SC", serif;
+      text-shadow: 0 0 18px rgba(150, 200, 255, .45), 0 0 42px rgba(90, 150, 220, .28);
+    }
+    .wish.on { opacity: 1; }
+    .wish .en {
+      font-family: "Great Vibes", "Snell Roundhand", "Segoe Script", "Brush Script MT", "Apple Chancery", cursive;
+      font-size: clamp(19px, 3.2cqw, 40px);
+      line-height: 1.1;
+      letter-spacing: .01em;
+      color: #f2f8ff;
+      text-shadow: 0 0 22px rgba(170, 215, 255, .55), 0 0 60px rgba(90, 150, 220, .3);
+      margin: 0 0 clamp(10px, 1.6cqw, 22px);
+      white-space: nowrap;
+    }
+    .wish .to {
+      font-size: clamp(12px, 1.5cqw, 19px);
+      letter-spacing: .16em;
+      color: #cfe3f7;
+      margin: 0 0 clamp(10px, 1.5cqw, 20px);
+    }
+    .wish .body {
+      font-size: clamp(11px, 1.32cqw, 17px);
+      line-height: 2.05;
+      letter-spacing: .1em;
+      color: #dbe8f6;
+      margin: 0;
+      white-space: pre-line;
+    }
+    @media (max-aspect-ratio: 1/1), (max-width: 760px) {
+      .wish { right: 6%; top: 20%; transform: none; width: 46%; }
+      .wish .body { line-height: 1.85; }
+    }
   </style>
   <style>
   .winter-code {
@@ -96,6 +142,15 @@ const SETTINGS = Object.freeze({
   <main class="stage" role="img" aria-label="A glowing five-pointed star bounces on a frozen lake and draws a Christmas tree beneath the aurora. Merry Christmas.">
     <canvas id="arctic" aria-hidden="true"></canvas>
     <canvas id="scene" aria-hidden="true"></canvas>
+    <div class="wish" id="wish">
+      <p class="en">Merry Christmas</p>
+      <p class="to">TO: 亲爱的你</p>
+      <p class="body">圣诞快乐！
+但愿这个冬天，爱与好运同在，
+在无法预料的未来里，
+我们平安就好。
+祝眉目舒展，顺问冬安。</p>
+    </div>
     <div class="winter-code" aria-hidden="true">
   <div class="winter-code-scroll">
 <pre><span class="keyword">from</span> math <span class="keyword">import</span> cos, exp, pi, sin
@@ -3000,6 +3055,9 @@ function playBgmOnce() {
     window.removeEventListener('keydown', started);
     resume();
     playBgmOnce();
+    // 祝福语等树长起来一半再淡入，别抢开场的戏
+    const wish = document.getElementById('wish');
+    if (wish) setTimeout(() => wish.classList.add('on'), 2600);
   };
   gate.addEventListener('pointerdown', started);
   window.addEventListener('keydown', started);

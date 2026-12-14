@@ -53,11 +53,11 @@ const SETTINGS = Object.freeze({
     .wish {
       position: absolute;
       z-index: 4;
-      right: 7%;
+      right: 3.2%;
       top: 50%;
       transform: translateY(-46%);
-      width: 33%;
-      max-width: 430px;
+      width: 22.5%;
+      max-width: 330px;
       pointer-events: none;
       opacity: 0;
       transition: opacity 1.6s ease;
@@ -68,31 +68,45 @@ const SETTINGS = Object.freeze({
     .wish.on { opacity: 1; }
     .wish .en {
       font-family: "Great Vibes", "Snell Roundhand", "Segoe Script", "Brush Script MT", "Apple Chancery", cursive;
-      font-size: clamp(19px, 3.2cqw, 40px);
+      font-size: clamp(15px, 2.15cqw, 30px);
       line-height: 1.1;
       letter-spacing: .01em;
       color: #f2f8ff;
       text-shadow: 0 0 22px rgba(170, 215, 255, .55), 0 0 60px rgba(90, 150, 220, .3);
-      margin: 0 0 clamp(10px, 1.6cqw, 22px);
+      margin: 0 0 clamp(6px, 1.1cqw, 14px);
       white-space: nowrap;
     }
     .wish .to {
-      font-size: clamp(12px, 1.5cqw, 19px);
+      font-size: clamp(10px, 1.06cqw, 14px);
       letter-spacing: .16em;
       color: #cfe3f7;
-      margin: 0 0 clamp(10px, 1.5cqw, 20px);
+      margin: 0 0 clamp(6px, 1.1cqw, 14px);
     }
     .wish .body {
-      font-size: clamp(11px, 1.32cqw, 17px);
-      line-height: 2.05;
+      font-size: clamp(10px, 1.02cqw, 14px);
+      line-height: 1.95;
       letter-spacing: .1em;
       color: #dbe8f6;
       margin: 0;
       white-space: pre-line;
     }
-    @media (max-aspect-ratio: 1/1), (max-width: 760px) {
-      .wish { right: 6%; top: 20%; transform: none; width: 46%; }
-      .wish .body { line-height: 1.85; }
+    /* 竖屏/窄屏：右侧放不下，就把祝福语放到树下面的黑边里，居中排，绝不压树 */
+    @media (max-aspect-ratio: 1/1), (max-width: 820px) {
+      .wish {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: auto;
+        bottom: 3.2vh;
+        transform: none;
+        width: auto;
+        max-width: none;
+        padding: 0 9vw;
+        text-align: center;
+      }
+      .wish .en { font-size: clamp(20px, 6.2vw, 30px); margin-bottom: 6px; }
+      .wish .to { font-size: clamp(11px, 3.4vw, 14px); margin-bottom: 6px; }
+      .wish .body { font-size: clamp(11px, 3.3vw, 14px); line-height: 1.85; letter-spacing: .08em; }
     }
   </style>
   <style>

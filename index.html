@@ -59,7 +59,7 @@ const SETTINGS = Object.freeze({
       max-width: 340px;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 1.5s ease;
+      will-change: opacity;
       color: #e8f1fb;
       font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", "Songti SC", serif;
       text-shadow: 0 0 16px rgba(150, 200, 255, .45), 0 0 40px rgba(90, 150, 220, .28);
@@ -2928,6 +2928,15 @@ function adaptQuality() {
   }
 }
 
+// 右侧祝福语的淡入跟底部手写字母共用同一个动画时钟（SETTINGS.phases.title）
+const wishEl = document.getElementById('wish');
+function syncWish() {
+  if (!wishEl) return;
+  const p = Math.min(1, Math.max(0, (elapsed - SETTINGS.phases.title) / 1.5));
+  const v = p.toFixed(3);
+  if (wishEl.dataset.o !== v) { wishEl.dataset.o = v; wishEl.style.opacity = v; }
+}
+
 function frame(stamp) {
   pending = 0;
   if (frozen || reducedMotion.matches) return;
@@ -2938,6 +2947,7 @@ function frame(stamp) {
     if ((++frameTick & 31) === 0) adaptQuality();
   }
   lastStamp = stamp;
+  syncWish();
   paint(elapsed);
   pending = requestAnimationFrame(frame);
 }
@@ -2949,6 +2959,7 @@ function resume() {
   if (frozen) return;
   if (reducedMotion.matches) {
     elapsed = 10.4;
+    syncWish();
     paint(elapsed);
   } else {
     pending = requestAnimationFrame(frame);
@@ -3050,9 +3061,6 @@ function playBgmOnce() {
     window.removeEventListener('keydown', started);
     resume();
     playBgmOnce();
-    // 跟圣诞树底下那行手写字母同一时刻出现（8.05s 起手，1.5s 写完）
-    const wish = document.getElementById('wish');
-    if (wish) setTimeout(() => wish.classList.add('on'), 8050);
   };
   gate.addEventListener('pointerdown', started);
   window.addEventListener('keydown', started);
